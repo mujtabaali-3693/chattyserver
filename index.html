@@ -4,8 +4,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
 <title>Chatty Server</title>
-<link rel="icon" type="image/png" href="https://mujtabaali-3693.github.io/chattyserver/logo.png?v=5">
+
+<link rel="icon" type="image/png" href="./logo.png">
+
 <style>
 * {
     box-sizing: border-box;
@@ -86,6 +89,12 @@ input:focus {
     background: linear-gradient(90deg, #792bff, #db45ff);
     color: white;
     font-weight: bold;
+}
+
+.mainButton:disabled,
+#sendButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 .switchText {
@@ -327,7 +336,6 @@ header h2 {
 
     </header>
 
-
     <main id="chatContainer">
 
         <h3 id="roomTitle">
@@ -378,7 +386,7 @@ header h2 {
 // FIREBASE CONFIGURATION
 
 const firebaseConfig = {
-    apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGV3L489Q",
+    apiKey: "AIzaSyAst1UL05vx754NMG0I9NTSnfGVL3V489Q",
     authDomain: "chatty-server-a47aa.firebaseapp.com",
     projectId: "chatty-server-a47aa",
     storageBucket: "chatty-server-a47aa.firebasestorage.app",
@@ -431,6 +439,11 @@ let currentUsername = "";
 
 let unsubscribeMessages = null;
 
+// Used to make authentication wait until signup
+// has finished saving the Firestore profile.
+
+let profileSetupPromise = Promise.resolve();
+
 
 // SWITCH LOGIN / SIGNUP
 
@@ -466,6 +479,8 @@ authButton.addEventListener("click", async () => {
 
     authError.textContent = "";
 
+    const signingUp = isSignup;
+
     const email = emailInput.value.trim();
 
     const password = passwordInput.value;
@@ -483,7 +498,7 @@ authButton.addEventListener("click", async () => {
     }
 
 
-    if (isSignup && !username) {
+    if (signingUp && !username) {
 
         authError.textContent =
             "Choose a username.";
@@ -493,7 +508,17 @@ authButton.addEventListener("click", async () => {
     }
 
 
-    if (isSignup && password.length < 6) {
+    if (signingUp && username.length > 20) {
+
+        authError.textContent =
+            "Username must be 20 characters or less.";
+
+        return;
+
+    }
+
+
+    if (signingUp && password.length < 6) {
 
         authError.textContent =
             "Password must be at least 6 characters.";
@@ -508,9 +533,25 @@ authButton.addEventListener("click", async () => {
     authButton.textContent = "Please wait...";
 
 
+    let releaseProfileSetup = null;
+
+    // Make the authentication listener wait for
+    // the Firestore profile to be saved.
+
+    if (signingUp) {
+
+        profileSetupPromise = new Promise(resolve => {
+            releaseProfileSetup = resolve;
+        });
+
+    }
+
+
     try {
 
-        if (isSignup) {
+        if (signingUp) {
+
+            // CREATE FIREBASE AUTH ACCOUNT
 
             const result =
                 await auth.createUserWithEmailAndPassword(
@@ -518,11 +559,31 @@ authButton.addEventListener("click", async () => {
                     password
                 );
 
+
+            // SAVE USERNAME IN FIREBASE AUTH
+
             await result.user.updateProfile({
                 displayName: username
             });
 
+
+            // SAVE USER PROFILE IN FIRESTORE
+
+            await db.collection("users")
+                .doc(result.user.uid)
+                .set({
+
+                    username: username,
+
+                    createdAt:
+                        firebase.firestore.FieldValue.serverTimestamp()
+
+                });
+
+
         } else {
+
+            // LOGIN
 
             await auth.signInWithEmailAndPassword(
                 email,
@@ -535,7 +596,15 @@ authButton.addEventListener("click", async () => {
 
         authError.textContent = error.message;
 
+        console.error("Authentication error:", error);
+
     } finally {
+
+        // Release the authentication listener.
+
+        if (releaseProfileSetup) {
+            releaseProfileSetup();
+        }
 
         authButton.disabled = false;
 
@@ -559,8 +628,11 @@ auth.onAuthStateChanged(async user => {
         currentUsername = "";
 
         if (unsubscribeMessages) {
+
             unsubscribeMessages();
+
             unsubscribeMessages = null;
+
         }
 
         app.classList.add("hidden");
@@ -574,18 +646,87 @@ auth.onAuthStateChanged(async user => {
 
     currentUser = user;
 
-    currentUsername =
-        user.displayName ||
-        (user.email || "User").split("@")[0];
+    try {
 
-    authScreen.classList.add("hidden");
+        // Wait for signup profile saving if necessary.
 
-    app.classList.remove("hidden");
+        await profileSetupPromise;
 
-    $("userInfo").textContent =
-        "Logged in as " + currentUsername;
 
-    startMessages();
+        // GET USER PROFILE FROM FIRESTORE
+
+        const profileRef = db.collection("users")
+            .doc(user.uid);
+
+        const profileSnapshot = await profileRef.get();
+
+
+        if (profileSnapshot.exists) {
+
+            // EXISTING USER PROFILE
+
+            currentUsername =
+                profileSnapshot.data().username;
+
+
+        } else {
+
+            // CREATE PROFILE FOR OLDER ACCOUNTS
+
+            let fallbackUsername =
+                user.displayName ||
+                (user.email || "User").split("@")[0];
+
+            fallbackUsername =
+                fallbackUsername.trim().slice(0, 20);
+
+            if (!fallbackUsername) {
+                fallbackUsername = "User";
+            }
+
+            currentUsername = fallbackUsername;
+
+
+            await profileRef.set({
+
+                username: currentUsername,
+
+                createdAt:
+                    firebase.firestore.FieldValue.serverTimestamp()
+
+            });
+
+        }
+
+
+        // OPEN MAIN APP
+
+        authScreen.classList.add("hidden");
+
+        app.classList.remove("hidden");
+
+
+        $("userInfo").textContent =
+            "Logged in as " + currentUsername;
+
+
+        // START GLOBAL CHAT
+
+        startMessages();
+
+
+    } catch (error) {
+
+        console.error("Profile error:", error);
+
+        authScreen.classList.remove("hidden");
+
+        app.classList.add("hidden");
+
+        authError.textContent =
+            "Profile error: " + error.message;
+
+    }
 
 });
 
@@ -655,7 +796,9 @@ function renderMessages(snapshot) {
 function startMessages() {
 
     if (unsubscribeMessages) {
+
         unsubscribeMessages();
+
     }
 
     statusText.textContent = "Connecting...";
@@ -739,7 +882,9 @@ sendButton.addEventListener("click", sendMessage);
 messageInput.addEventListener("keydown", event => {
 
     if (event.key === "Enter") {
+
         sendMessage();
+
     }
 
 });
