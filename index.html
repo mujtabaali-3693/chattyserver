@@ -125,7 +125,8 @@ header h2 {
 
 /* PRIVATE CHAT BUTTON */
 
-#privateChatButton {
+#privateChatButton,
+#privateGroupButton {
     padding: 9px 14px;
     background: linear-gradient(90deg, #792bff, #db45ff);
     border: 0;
@@ -134,7 +135,8 @@ header h2 {
     font-weight: bold;
 }
 
-#privateChatButton:hover {
+#privateChatButton:hover,
+#privateGroupButton:hover {
     box-shadow: 0 0 12px #a13cff;
 }
 
@@ -236,6 +238,7 @@ header h2 {
     #userInfo { display: none; }
 
     #privateChatButton,
+    #privateGroupButton,
     #logoutButton {
         padding: 8px 10px;
         font-size: 12px;
@@ -282,10 +285,14 @@ header h2 {
 
         <span id="userInfo"></span>
 
-        <!-- PRIVATE CHAT BUTTON -->
         <button id="privateChatButton"
                 onclick="window.location.href='./private.html'">
             Private Chat
+        </button>
+
+        <button id="privateGroupButton"
+                onclick="window.location.href='./private-group.html'">
+            Private Groups
         </button>
 
         <button id="logoutButton">Log out</button>
@@ -319,12 +326,12 @@ header h2 {
 // FIREBASE CONFIGURATION
 
 const firebaseConfig = {
-  apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGV3L489Q",
-  authDomain: "chatty-server-a47aa.firebaseapp.com",
-  projectId: "chatty-server-a47aa",
-  storageBucket: "chatty-server-a47aa.firebasestorage.app",
-  messagingSenderId: "579139719737",
-  appId: "1:579139719737:web:f37a39de056b02c686b3e8"
+    apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGVL3V489Q",
+    authDomain: "chatty-server-a47aa.firebaseapp.com",
+    projectId: "chatty-server-a47aa",
+    storageBucket: "chatty-server-a47aa.firebasestorage.app",
+    messagingSenderId: "579139719737",
+    appId: "1:579139719737:web:f37a39de056b02c686b3e8"
 };
 
 // INITIALIZE FIREBASE
@@ -685,5 +692,6 @@ $("logoutButton").addEventListener("click", () => {
 });
 
 </script>
+
 </body>
 </html>
