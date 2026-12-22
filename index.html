@@ -320,7 +320,7 @@ header h2 {
 <script>
 
 const firebaseConfig = {
-    apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGV3L489Q",
+    apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGVL3V489Q",
     authDomain: "chatty-server-a47aa.firebaseapp.com",
     projectId: "chatty-server-a47aa",
     storageBucket: "chatty-server-a47aa.firebasestorage.app",
@@ -333,7 +333,6 @@ firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
 
-// SET LOCAL AUTHENTICATION PERSISTENCE
 const authReady = auth.setPersistence(
     firebase.auth.Auth.Persistence.LOCAL
 );
@@ -524,6 +523,16 @@ authReady.then(() => {
                     createdAt:
                         firebase.firestore.FieldValue.serverTimestamp()
                 });
+            }
+
+            // RETURN TO THE PAGE REQUESTED BEFORE LOGIN
+            const destination =
+                sessionStorage.getItem("chattyAfterLogin");
+
+            if (destination === "private-group.html") {
+                sessionStorage.removeItem("chattyAfterLogin");
+                location.replace("./private-group.html");
+                return;
             }
 
             authScreen.classList.add("hidden");
