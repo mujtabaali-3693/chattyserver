@@ -8,7 +8,9 @@
 <link rel="icon" type="image/png" href="./logo.png">
 
 <style>
-* { box-sizing: border-box; }
+* {
+    box-sizing: border-box;
+}
 
 body {
     margin: 0;
@@ -18,9 +20,19 @@ body {
     min-height: 100vh;
 }
 
-button, input { font: inherit; }
-button { cursor: pointer; }
-.hidden { display: none !important; }
+button, input {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* LOGIN AND SIGNUP */
 
 #authScreen {
     min-height: 100vh;
@@ -95,6 +107,8 @@ input:focus {
     cursor: pointer;
 }
 
+/* MAIN APP */
+
 #app {
     height: 100vh;
     min-height: 500px;
@@ -122,13 +136,34 @@ header h2 {
     font-size: 13px;
 }
 
+/* PRIVATE CHAT BUTTON */
+
+#privateChatButton {
+    padding: 9px 14px;
+    background: linear-gradient(90deg, #792bff, #db45ff);
+    border: 0;
+    color: white;
+    border-radius: 7px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+#privateChatButton:hover {
+    box-shadow: 0 0 12px #a13cff;
+}
+
+/* LOGOUT BUTTON */
+
 #logoutButton {
     padding: 9px 14px;
     background: transparent;
     border: 1px solid #bd69ff;
     color: white;
     border-radius: 7px;
+    white-space: nowrap;
 }
+
+/* CHAT */
 
 #chatContainer {
     flex: 1;
@@ -166,7 +201,9 @@ header h2 {
     overflow-wrap: anywhere;
 }
 
-.message.mine { border-left-color: #25d9ff; }
+.message.mine {
+    border-left-color: #25d9ff;
+}
 
 .messageName {
     color: #d16bff;
@@ -215,80 +252,170 @@ header h2 {
 }
 
 @media(max-width: 600px) {
-    header { padding: 12px; }
-    header h2 { font-size: 18px; }
-    #userInfo { display: none; }
-    #chatContainer { padding: 10px; }
-    #sendButton { width: 70px; }
-    .authBox { padding: 25px; }
+    header {
+        padding: 12px;
+        gap: 7px;
+    }
+
+    header h2 {
+        font-size: 16px;
+    }
+
+    #userInfo {
+        display: none;
+    }
+
+    #privateChatButton,
+    #logoutButton {
+        padding: 8px 9px;
+        font-size: 12px;
+    }
+
+    #chatContainer {
+        padding: 10px;
+    }
+
+    #sendButton {
+        width: 70px;
+    }
+
+    .authBox {
+        padding: 25px;
+    }
 }
 </style>
 </head>
 
 <body>
 
+<!-- LOGIN AND SIGNUP -->
+
 <div id="authScreen">
     <div class="authBox">
+
         <h1>Chatty Server</h1>
-        <p class="subtitle">Your world. Your conversations.</p>
+
+        <p class="subtitle">
+            Your world. Your conversations.
+        </p>
 
         <div id="signupFields">
-            <input id="username" type="text"
-                   placeholder="Choose a username" maxlength="20">
+            <input
+                id="username"
+                type="text"
+                placeholder="Choose a username"
+                maxlength="20"
+            >
         </div>
 
-        <input id="email" type="email" placeholder="Email address">
-        <input id="password" type="password" placeholder="Password">
+        <input
+            id="email"
+            type="email"
+            placeholder="Email address"
+        >
+
+        <input
+            id="password"
+            type="password"
+            placeholder="Password"
+        >
 
         <button class="mainButton" id="authButton">
             Create Account
         </button>
 
         <p class="switchText">
-            <span id="switchLabel">Already have an account? </span>
-            <span id="switchMode">Log in</span>
+            <span id="switchLabel">
+                Already have an account?
+            </span>
+
+            <span id="switchMode">
+                Log in
+            </span>
         </p>
 
-        <p id="authError" style="color:#ff7777;text-align:center"></p>
+        <p id="authError"
+           style="color:#ff7777;text-align:center">
+        </p>
+
     </div>
 </div>
 
+
+<!-- MAIN APP -->
+
 <div id="app" class="hidden">
+
     <header>
+
         <h2>Chatty Server</h2>
+
         <span id="userInfo"></span>
-        <button id="logoutButton">Log out</button>
+
+        <!-- PRIVATE CHAT BUTTON -->
+        <button
+            id="privateChatButton"
+            onclick="window.location.href='./private.html'">
+            Private Chat
+        </button>
+
+        <button id="logoutButton">
+            Log out
+        </button>
+
     </header>
 
     <main id="chatContainer">
-        <h3 id="roomTitle">Global Chat Room</h3>
+
+        <h3 id="roomTitle">
+            Global Chat Room
+        </h3>
 
         <div id="messages">
-            <p class="empty">Loading messages...</p>
+            <p class="empty">
+                Loading messages...
+            </p>
         </div>
 
-        <div id="status">Connecting...</div>
+        <div id="status">
+            Connecting...
+        </div>
 
         <div id="sendArea">
-            <input id="messageInput" type="text"
-                   placeholder="Write a message..." maxlength="1000">
-            <button id="sendButton">Send</button>
+
+            <input
+                id="messageInput"
+                type="text"
+                placeholder="Write a message..."
+                maxlength="1000"
+            >
+
+            <button id="sendButton">
+                Send
+            </button>
+
         </div>
+
     </main>
+
 </div>
+
 
 <!-- FIREBASE -->
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
 
 <script>
 
 // FIREBASE CONFIGURATION
 
 const firebaseConfig = {
-  apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGV3L489Q",
+    apiKey: "AIzaSyAst1UL05vx754NMG0I9NTSnfGVL3V489Q",
     authDomain: "chatty-server-a47aa.firebaseapp.com",
     projectId: "chatty-server-a47aa",
     storageBucket: "chatty-server-a47aa.firebasestorage.app",
@@ -296,12 +423,15 @@ const firebaseConfig = {
     appId: "1:579139719737:web:f37a39de056b02c686b3e8"
 };
 
+
 // INITIALIZE FIREBASE
 
 firebase.initializeApp(firebaseConfig);
 
 const auth = firebase.auth();
+
 const db = firebase.firestore();
+
 
 // ELEMENTS
 
@@ -327,21 +457,30 @@ const sendButton = $("sendButton");
 
 const statusText = $("status");
 
+
 // VARIABLES
 
 let isSignup = true;
+
 let currentUser = null;
+
 let currentUsername = "";
+
 let unsubscribeMessages = null;
 
 let profileSetupPromise = Promise.resolve();
 
+
 // SWITCH LOGIN / SIGNUP
 
 switchMode.addEventListener("click", () => {
+
     isSignup = !isSignup;
 
-    signupFields.classList.toggle("hidden", !isSignup);
+    signupFields.classList.toggle(
+        "hidden",
+        !isSignup
+    );
 
     authButton.textContent = isSignup
         ? "Create Account"
@@ -356,52 +495,84 @@ switchMode.addEventListener("click", () => {
         : "New to Chatty Server? ";
 
     authError.textContent = "";
+
 });
+
 
 // LOGIN AND SIGNUP
 
 authButton.addEventListener("click", async () => {
+
     authError.textContent = "";
 
     const signingUp = isSignup;
+
     const email = emailInput.value.trim();
+
     const password = passwordInput.value;
+
     const username = usernameInput.value.trim();
 
+
     if (!email || !password) {
-        authError.textContent = "Enter your email and password.";
+
+        authError.textContent =
+            "Enter your email and password.";
+
         return;
+
     }
+
 
     if (signingUp && !username) {
-        authError.textContent = "Choose a username.";
+
+        authError.textContent =
+            "Choose a username.";
+
         return;
+
     }
+
 
     if (signingUp && username.length > 20) {
+
         authError.textContent =
             "Username must be 20 characters or less.";
+
         return;
+
     }
+
 
     if (signingUp && password.length < 6) {
+
         authError.textContent =
             "Password must be at least 6 characters.";
+
         return;
+
     }
 
+
     authButton.disabled = true;
+
     authButton.textContent = "Please wait...";
+
 
     let releaseProfileSetup = null;
 
+
     if (signingUp) {
+
         profileSetupPromise = new Promise(resolve => {
             releaseProfileSetup = resolve;
         });
+
     }
 
+
     try {
+
         if (signingUp) {
 
             // CREATE FIREBASE AUTH ACCOUNT
@@ -412,21 +583,27 @@ authButton.addEventListener("click", async () => {
                     password
                 );
 
+
             // SAVE USERNAME IN FIREBASE AUTH
 
             await result.user.updateProfile({
                 displayName: username
             });
 
+
             // SAVE USER PROFILE IN FIRESTORE
 
             await db.collection("users")
                 .doc(result.user.uid)
                 .set({
+
                     username: username,
+
                     createdAt:
                         firebase.firestore.FieldValue.serverTimestamp()
+
                 });
+
 
         } else {
 
@@ -436,13 +613,17 @@ authButton.addEventListener("click", async () => {
                 email,
                 password
             );
+
         }
 
     } catch (error) {
+
         authError.textContent = error.message;
+
         console.error("Authentication error:", error);
 
     } finally {
+
         if (releaseProfileSetup) {
             releaseProfileSetup();
         }
@@ -452,30 +633,45 @@ authButton.addEventListener("click", async () => {
         authButton.textContent = isSignup
             ? "Create Account"
             : "Log In";
+
     }
+
 });
+
 
 // AUTHENTICATION STATE
 
 auth.onAuthStateChanged(async user => {
+
     if (!user) {
+
         currentUser = null;
+
         currentUsername = "";
 
         if (unsubscribeMessages) {
+
             unsubscribeMessages();
+
             unsubscribeMessages = null;
+
         }
 
         app.classList.add("hidden");
+
         authScreen.classList.remove("hidden");
+
         return;
+
     }
+
 
     currentUser = user;
 
     try {
+
         await profileSetupPromise;
+
 
         // GET USER PROFILE FROM FIRESTORE
 
@@ -483,6 +679,7 @@ auth.onAuthStateChanged(async user => {
             .doc(user.uid);
 
         const profileSnapshot = await profileRef.get();
+
 
         if (profileSnapshot.exists) {
 
@@ -506,48 +703,69 @@ auth.onAuthStateChanged(async user => {
 
             currentUsername = fallbackUsername;
 
+
             await profileRef.set({
+
                 username: currentUsername,
+
                 createdAt:
                     firebase.firestore.FieldValue.serverTimestamp()
+
             });
+
         }
+
 
         // OPEN MAIN APP
 
         authScreen.classList.add("hidden");
+
         app.classList.remove("hidden");
+
 
         $("userInfo").textContent =
             "Logged in as " + currentUsername;
+
 
         // START GLOBAL CHAT
 
         startMessages();
 
+
     } catch (error) {
+
         console.error("Profile error:", error);
 
         authScreen.classList.remove("hidden");
+
         app.classList.add("hidden");
 
         authError.textContent =
             "Profile error: " + error.message;
+
     }
+
 });
+
 
 // DISPLAY MESSAGES
 
 function renderMessages(snapshot) {
+
     messagesBox.innerHTML = "";
 
     if (snapshot.empty) {
+
         messagesBox.innerHTML =
             '<p class="empty">No messages yet. Start the conversation.</p>';
+
         return;
+
     }
 
+
     snapshot.forEach(doc => {
+
         const data = doc.data();
 
         const div = document.createElement("div");
@@ -555,14 +773,21 @@ function renderMessages(snapshot) {
         div.className = "message" +
             (data.uid === currentUser.uid ? " mine" : "");
 
+
         const name = document.createElement("div");
+
         name.className = "messageName";
+
         name.textContent = data.username || "User";
 
+
         const body = document.createElement("div");
+
         body.textContent = data.text || "";
 
+
         const time = document.createElement("div");
+
         time.className = "messageTime";
 
         time.textContent = data.createdAt &&
@@ -570,18 +795,27 @@ function renderMessages(snapshot) {
             ? data.createdAt.toDate().toLocaleString()
             : "Sending...";
 
+
         div.append(name, body, time);
+
         messagesBox.appendChild(div);
+
     });
 
+
     messagesBox.scrollTop = messagesBox.scrollHeight;
+
 }
+
 
 // REAL-TIME GLOBAL MESSAGES
 
 function startMessages() {
+
     if (unsubscribeMessages) {
+
         unsubscribeMessages();
+
     }
 
     statusText.textContent = "Connecting...";
@@ -590,20 +824,27 @@ function startMessages() {
         .orderBy("createdAt", "asc")
         .limitToLast(100)
         .onSnapshot(snapshot => {
+
             renderMessages(snapshot);
+
             statusText.textContent = "Connected";
 
         }, error => {
+
             statusText.textContent =
                 "Chat error: " + error.message;
 
             console.error(error);
+
         });
+
 }
+
 
 // SEND MESSAGE
 
 async function sendMessage() {
+
     const text = messageInput.value.trim();
 
     if (!text || !currentUser) {
@@ -612,47 +853,69 @@ async function sendMessage() {
 
     sendButton.disabled = true;
 
+
     try {
+
         await db.collection("messages").add({
+
             uid: currentUser.uid,
+
             username: currentUsername,
+
             text: text,
+
             createdAt:
                 firebase.firestore.FieldValue.serverTimestamp()
+
         });
 
         messageInput.value = "";
 
     } catch (error) {
+
         statusText.textContent =
             "Could not send: " + error.message;
 
         console.error(error);
 
     } finally {
+
         sendButton.disabled = false;
+
         messageInput.focus();
+
     }
+
 }
+
 
 // SEND BUTTON
 
 sendButton.addEventListener("click", sendMessage);
 
+
 // ENTER TO SEND
 
 messageInput.addEventListener("keydown", event => {
+
     if (event.key === "Enter") {
+
         sendMessage();
+
     }
+
 });
+
 
 // LOGOUT
 
 $("logoutButton").addEventListener("click", () => {
+
     auth.signOut();
+
 });
 
 </script>
+
 </body>
 </html>
