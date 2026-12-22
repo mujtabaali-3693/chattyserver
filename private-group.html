@@ -31,6 +31,7 @@ header {
 header h2 { color: #bd69ff; margin: 0; }
 
 button, input { font: inherit; }
+
 button {
     cursor: pointer;
     border: 0;
@@ -170,15 +171,18 @@ h3 { color: #d16bff; }
 
 <header>
     <h2>Private Groups</h2>
+
     <div class="actions">
         <button class="secondary"
             onclick="location.href='./private.html'">
             Private Chat
         </button>
+
         <button class="secondary"
             onclick="location.href='./index.html'">
             Global Chat
         </button>
+
         <button class="secondary" id="logoutButton">
             Log out
         </button>
@@ -195,6 +199,7 @@ h3 { color: #d16bff; }
 
         <div class="panel">
             <h3>Create a Group</h3>
+
             <p class="small">
                 Create a private group and invite up to 9 other people.
             </p>
@@ -211,6 +216,7 @@ h3 { color: #d16bff; }
 
         <div class="panel">
             <h3>Group Invitations</h3>
+
             <div id="incomingInvites">
                 <p class="empty">Loading invitations...</p>
             </div>
@@ -218,6 +224,7 @@ h3 { color: #d16bff; }
 
         <div class="panel">
             <h3>Your Groups</h3>
+
             <div id="groupList">
                 <p class="empty">Loading groups...</p>
             </div>
@@ -225,6 +232,7 @@ h3 { color: #d16bff; }
 
         <div class="panel" id="groupChatPanel">
             <h3 id="groupTitle">Group Chat</h3>
+
             <p id="memberCount" class="small"></p>
 
             <button class="secondary" id="backButton">
@@ -250,6 +258,7 @@ h3 { color: #d16bff; }
 
             <div id="inviteArea" style="margin-top:18px">
                 <h3>Invite Someone</h3>
+
                 <p class="small">
                     Only the group creator can invite people.
                     Maximum 10 members total.
@@ -278,8 +287,9 @@ h3 { color: #d16bff; }
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
 <script>
+
 const firebaseConfig = {
-     apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGV3L489Q",
+    apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGV3L489Q",
     authDomain: "chatty-server-a47aa.firebaseapp.com",
     projectId: "chatty-server-a47aa",
     storageBucket: "chatty-server-a47aa.firebasestorage.app",
@@ -313,9 +323,11 @@ function clearError() {
 
 function showEmpty(container, message) {
     container.innerHTML = "";
+
     const p = document.createElement("p");
     p.className = "empty";
     p.textContent = message;
+
     container.appendChild(p);
 }
 
@@ -323,6 +335,7 @@ function makeText(tag, className, value) {
     const element = document.createElement(tag);
     element.className = className;
     element.textContent = value;
+
     return element;
 }
 
@@ -338,49 +351,77 @@ function cleanup() {
 
 
 // AUTHENTICATION
+// Set local persistence BEFORE checking the signed-in user.
 
-auth.onAuthStateChanged(async user => {
-    if (!user) {
-        cleanup();
-        location.href = "./index.html";
-        return;
-    }
+auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+.then(() => {
 
-    currentUser = user;
+    auth.onAuthStateChanged(async user => {
 
-    try {
-        const profile = await db.collection("users")
-            .doc(user.uid).get();
+        if (!user) {
+            cleanup();
 
-        if (!profile.exists) {
-            throw new Error("Your user profile was not found.");
+            $("loading").textContent =
+                "You are not logged in. Returning to login...";
+
+            location.replace("./index.html");
+            return;
         }
 
-        currentUsername = profile.data().username;
+        currentUser = user;
 
-        $("loading").style.display = "none";
-        $("mainContent").style.display = "block";
+        try {
+            const profile = await db.collection("users")
+                .doc(user.uid)
+                .get();
 
-        startGroupListener();
-        startInviteListener();
+            if (!profile.exists) {
+                throw new Error("Your user profile was not found.");
+            }
 
-    } catch (error) {
-        $("loading").textContent = "Could not load your profile.";
-        showError(error.message);
-        console.error(error);
-    }
+            currentUsername = profile.data().username;
+
+            if (!currentUsername) {
+                throw new Error("Your username is missing.");
+            }
+
+            $("loading").style.display = "none";
+            $("mainContent").style.display = "block";
+
+            startGroupListener();
+            startInviteListener();
+
+        } catch (error) {
+            $("loading").textContent = "Could not load your profile.";
+            showError(error.message);
+            console.error(error);
+        }
+
+    });
+
+})
+.catch(error => {
+    $("loading").textContent = "Could not restore your login session.";
+    showError(error.message);
+    console.error(error);
 });
 
 
 // CREATE GROUP
 
 $("createGroupButton").addEventListener("click", async () => {
+
     clearError();
 
     const name = $("groupName").value.trim();
 
     if (!name) {
         showError("Enter a group name.");
+        return;
+    }
+
+    if (!currentUser) {
+        showError("You are not logged in.");
         return;
     }
 
@@ -399,11 +440,13 @@ $("createGroupButton").addEventListener("click", async () => {
         });
 
         $("groupName").value = "";
+
         alert("Your group has been created!");
 
     } catch (error) {
         showError("Could not create group: " + error.message);
         console.error(error);
+
     } finally {
         $("createGroupButton").disabled = false;
     }
@@ -413,11 +456,13 @@ $("createGroupButton").addEventListener("click", async () => {
 // GROUP LISTENER
 
 function startGroupListener() {
+
     if (unsubscribeGroups) unsubscribeGroups();
 
     unsubscribeGroups = db.collection("privateGroups")
         .where("members", "array-contains", currentUser.uid)
         .onSnapshot(snapshot => {
+
             const container = $("groupList");
             container.innerHTML = "";
 
@@ -427,12 +472,14 @@ function startGroupListener() {
             }
 
             snapshot.forEach(doc => {
+
                 const data = doc.data();
 
                 const card = document.createElement("div");
                 card.className = "card";
 
                 const info = document.createElement("span");
+
                 info.textContent =
                     data.name + " (" + data.members.length + "/10 members)";
 
@@ -445,6 +492,7 @@ function startGroupListener() {
 
                 card.append(info, open);
                 container.appendChild(card);
+
             });
 
         }, error => {
@@ -456,12 +504,14 @@ function startGroupListener() {
 // INVITATION LISTENER
 
 function startInviteListener() {
+
     if (unsubscribeInvites) unsubscribeInvites();
 
     unsubscribeInvites = db.collection("groupInvites")
         .where("receiverId", "==", currentUser.uid)
         .where("status", "==", "pending")
         .onSnapshot(snapshot => {
+
             const container = $("incomingInvites");
             container.innerHTML = "";
 
@@ -471,12 +521,14 @@ function startInviteListener() {
             }
 
             snapshot.forEach(doc => {
+
                 const data = doc.data();
 
                 const card = document.createElement("div");
                 card.className = "card";
 
                 const info = document.createElement("span");
+
                 info.textContent =
                     data.senderUsername + " invited you to " + data.groupName;
 
@@ -485,6 +537,7 @@ function startInviteListener() {
 
                 const accept = document.createElement("button");
                 accept.textContent = "Accept";
+
                 accept.addEventListener("click", () => {
                     acceptInvite(doc.id, data);
                 });
@@ -492,13 +545,16 @@ function startInviteListener() {
                 const ignore = document.createElement("button");
                 ignore.textContent = "Ignore";
                 ignore.className = "secondary";
+
                 ignore.addEventListener("click", () => {
                     ignoreInvite(doc.id);
                 });
 
                 actions.append(accept, ignore);
                 card.append(info, actions);
+
                 container.appendChild(card);
+
             });
 
         }, error => {
@@ -512,6 +568,7 @@ function startInviteListener() {
 $("inviteButton").addEventListener("click", inviteUser);
 
 async function inviteUser() {
+
     clearError();
 
     if (!currentGroupId || !currentGroupData) return;
@@ -536,6 +593,7 @@ async function inviteUser() {
     $("inviteButton").disabled = true;
 
     try {
+
         const users = await db.collection("users")
             .where("username", "==", username)
             .limit(5)
@@ -544,7 +602,9 @@ async function inviteUser() {
         let target = null;
 
         users.forEach(doc => {
-            if (doc.id !== currentUser.uid) target = doc;
+            if (doc.id !== currentUser.uid) {
+                target = doc;
+            }
         });
 
         if (!target) {
@@ -556,6 +616,7 @@ async function inviteUser() {
         }
 
         const existing = await db.collection("groupInvites")
+            .where("senderId", "==", currentUser.uid)
             .where("groupId", "==", currentGroupId)
             .where("receiverId", "==", target.id)
             .get();
@@ -563,35 +624,53 @@ async function inviteUser() {
         let alreadyInvited = false;
 
         existing.forEach(doc => {
-            if (doc.data().status === "pending" ||
-                doc.data().status === "accepted") {
+
+            if (
+                doc.data().status === "pending" ||
+                doc.data().status === "accepted"
+            ) {
                 alreadyInvited = true;
             }
+
         });
 
         if (alreadyInvited) {
-            throw new Error("This person already has an invitation or is a member.");
+            throw new Error(
+                "This person already has an invitation or is a member."
+            );
         }
 
         await db.collection("groupInvites").add({
+
             groupId: currentGroupId,
             groupName: currentGroupData.name,
+
             senderId: currentUser.uid,
             senderUsername: currentUsername,
+
             receiverId: target.id,
             receiverUsername: target.data().username,
+
             status: "pending",
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+
+            createdAt:
+                firebase.firestore.FieldValue.serverTimestamp()
+
         });
 
         $("inviteUsername").value = "";
+
         alert("Group invitation sent!");
 
     } catch (error) {
+
         showError("Could not invite user: " + error.message);
         console.error(error);
+
     } finally {
+
         $("inviteButton").disabled = false;
+
     }
 }
 
@@ -599,9 +678,11 @@ async function inviteUser() {
 // ACCEPT INVITATION
 
 async function acceptInvite(inviteId, data) {
+
     clearError();
 
     try {
+
         const inviteRef = db.collection("groupInvites").doc(inviteId);
         const groupRef = db.collection("privateGroups").doc(data.groupId);
 
@@ -617,8 +698,10 @@ async function acceptInvite(inviteId, data) {
         const invite = inviteSnapshot.data();
         const group = groupSnapshot.data();
 
-        if (invite.status !== "pending" ||
-            invite.receiverId !== currentUser.uid) {
+        if (
+            invite.status !== "pending" ||
+            invite.receiverId !== currentUser.uid
+        ) {
             throw new Error("This invitation is no longer available.");
         }
 
@@ -630,7 +713,6 @@ async function acceptInvite(inviteId, data) {
             throw new Error("This group is already full.");
         }
 
-        // Both changes happen together.
         const batch = db.batch();
 
         batch.update(inviteRef, {
@@ -647,8 +729,10 @@ async function acceptInvite(inviteId, data) {
         alert("Invitation accepted! You joined the group.");
 
     } catch (error) {
+
         showError("Could not accept invitation: " + error.message);
         console.error(error);
+
     }
 }
 
@@ -656,14 +740,21 @@ async function acceptInvite(inviteId, data) {
 // IGNORE INVITATION
 
 async function ignoreInvite(inviteId) {
+
     clearError();
 
     try {
+
         await db.collection("groupInvites")
             .doc(inviteId)
-            .update({ status: "ignored" });
+            .update({
+                status: "ignored"
+            });
+
     } catch (error) {
+
         showError("Could not ignore invitation: " + error.message);
+
     }
 }
 
@@ -671,18 +762,24 @@ async function ignoreInvite(inviteId) {
 // OPEN GROUP
 
 function openGroup(groupId, data) {
+
     currentGroupId = groupId;
     currentGroupData = data;
 
     $("groupChatPanel").style.display = "block";
+
     $("groupTitle").textContent = data.name;
+
     $("memberCount").textContent =
         data.members.length + " / 10 members";
 
     const isCreator = data.creatorId === currentUser.uid;
-    $("inviteArea").style.display = isCreator ? "block" : "none";
+
+    $("inviteArea").style.display =
+        isCreator ? "block" : "none";
 
     loadMembers(data.members);
+
     startGroupMessages();
 
     $("groupChatPanel").scrollIntoView({
@@ -695,12 +792,18 @@ function openGroup(groupId, data) {
 // LOAD MEMBERS
 
 async function loadMembers(memberIds) {
+
     const container = $("memberList");
+
     container.innerHTML = "<h3>Group Members</h3>";
 
     for (const uid of memberIds) {
+
         try {
-            const profile = await db.collection("users").doc(uid).get();
+
+            const profile = await db.collection("users")
+                .doc(uid)
+                .get();
 
             const username = profile.exists
                 ? profile.data().username
@@ -708,13 +811,17 @@ async function loadMembers(memberIds) {
 
             const p = document.createElement("p");
             p.className = "small";
-            p.textContent = username +
+
+            p.textContent =
+                username +
                 (uid === currentGroupData.creatorId ? " (Creator)" : "");
 
             container.appendChild(p);
+
         } catch (error) {
             console.error(error);
         }
+
     }
 }
 
@@ -722,9 +829,11 @@ async function loadMembers(memberIds) {
 // GROUP MESSAGE LISTENER
 
 function startGroupMessages() {
+
     if (unsubscribeMessages) unsubscribeMessages();
 
     $("groupStatus").textContent = "Connecting...";
+
     showEmpty($("groupMessages"), "Loading messages...");
 
     unsubscribeMessages = db.collection("privateGroups")
@@ -732,7 +841,9 @@ function startGroupMessages() {
         .collection("messages")
         .orderBy("createdAt", "asc")
         .onSnapshot(snapshot => {
+
             const container = $("groupMessages");
+
             container.innerHTML = "";
 
             if (snapshot.empty) {
@@ -740,21 +851,33 @@ function startGroupMessages() {
             }
 
             snapshot.forEach(doc => {
+
                 const data = doc.data();
 
                 const message = document.createElement("div");
-                message.className = "message" +
+
+                message.className =
+                    "message" +
                     (data.uid === currentUser.uid ? " mine" : "");
 
                 message.appendChild(
-                    makeText("div", "messageName", data.username || "User")
+                    makeText(
+                        "div",
+                        "messageName",
+                        data.username || "User"
+                    )
                 );
 
                 message.appendChild(
-                    makeText("div", "", data.text || "")
+                    makeText(
+                        "div",
+                        "",
+                        data.text || ""
+                    )
                 );
 
-                const time = data.createdAt && data.createdAt.toDate
+                const time =
+                    data.createdAt && data.createdAt.toDate
                     ? data.createdAt.toDate().toLocaleString()
                     : "Sending...";
 
@@ -763,15 +886,20 @@ function startGroupMessages() {
                 );
 
                 container.appendChild(message);
+
             });
 
             container.scrollTop = container.scrollHeight;
+
             $("groupStatus").textContent = "Connected";
 
         }, error => {
+
             $("groupStatus").textContent =
                 "Chat error: " + error.message;
+
             console.error(error);
+
         });
 }
 
@@ -779,6 +907,7 @@ function startGroupMessages() {
 // SEND GROUP MESSAGE
 
 async function sendGroupMessage() {
+
     const text = $("groupMessage").value.trim();
 
     if (!text || !currentGroupId) return;
@@ -786,38 +915,53 @@ async function sendGroupMessage() {
     $("sendButton").disabled = true;
 
     try {
+
         await db.collection("privateGroups")
             .doc(currentGroupId)
             .collection("messages")
             .add({
+
                 uid: currentUser.uid,
                 username: currentUsername,
                 text: text,
-                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+
+                createdAt:
+                    firebase.firestore.FieldValue.serverTimestamp()
+
             });
 
         $("groupMessage").value = "";
 
     } catch (error) {
+
         $("groupStatus").textContent =
             "Could not send: " + error.message;
+
         console.error(error);
+
     } finally {
+
         $("sendButton").disabled = false;
         $("groupMessage").focus();
+
     }
 }
 
 $("sendButton").addEventListener("click", sendGroupMessage);
 
 $("groupMessage").addEventListener("keydown", event => {
-    if (event.key === "Enter") sendGroupMessage();
+
+    if (event.key === "Enter") {
+        sendGroupMessage();
+    }
+
 });
 
 
 // BACK TO GROUPS
 
 $("backButton").addEventListener("click", () => {
+
     if (unsubscribeMessages) {
         unsubscribeMessages();
         unsubscribeMessages = null;
@@ -825,16 +969,27 @@ $("backButton").addEventListener("click", () => {
 
     currentGroupId = null;
     currentGroupData = null;
+
     $("groupChatPanel").style.display = "none";
+
 });
 
 
 // LOG OUT
 
 $("logoutButton").addEventListener("click", async () => {
+
     cleanup();
-    await auth.signOut();
+
+    try {
+        await auth.signOut();
+        location.replace("./index.html");
+    } catch (error) {
+        showError("Could not log out: " + error.message);
+    }
+
 });
+
 </script>
 
 </body>
