@@ -289,7 +289,7 @@ h3 { color: #d16bff; }
 <script>
 
 const firebaseConfig = {
-    apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGV3L489Q",
+    apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGVL3V489Q",
     authDomain: "chatty-server-a47aa.firebaseapp.com",
     projectId: "chatty-server-a47aa",
     storageBucket: "chatty-server-a47aa.firebasestorage.app",
@@ -351,7 +351,6 @@ function cleanup() {
 
 
 // AUTHENTICATION
-// Set local persistence BEFORE checking the signed-in user.
 
 auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
 .then(() => {
@@ -539,7 +538,7 @@ function startInviteListener() {
                 accept.textContent = "Accept";
 
                 accept.addEventListener("click", () => {
-                    acceptInvite(doc.id, data);
+                    acceptInvite(doc.id, data, accept);
                 });
 
                 const ignore = document.createElement("button");
@@ -547,7 +546,7 @@ function startInviteListener() {
                 ignore.className = "secondary";
 
                 ignore.addEventListener("click", () => {
-                    ignoreInvite(doc.id);
+                    ignoreInvite(doc.id, ignore);
                 });
 
                 actions.append(accept, ignore);
@@ -676,27 +675,33 @@ async function inviteUser() {
 
 
 // ACCEPT INVITATION
+// IMPORTANT: Do not read the private group before joining it.
+// The invitation and membership update happen in one batch.
 
-async function acceptInvite(inviteId, data) {
+async function acceptInvite(inviteId, data, button) {
 
     clearError();
+
+    if (!currentUser) {
+        showError("You are not logged in.");
+        return;
+    }
+
+    button.disabled = true;
 
     try {
 
         const inviteRef = db.collection("groupInvites").doc(inviteId);
         const groupRef = db.collection("privateGroups").doc(data.groupId);
 
-        const [inviteSnapshot, groupSnapshot] = await Promise.all([
-            inviteRef.get(),
-            groupRef.get()
-        ]);
+        // Read only the invitation.
+        const inviteSnapshot = await inviteRef.get();
 
-        if (!inviteSnapshot.exists || !groupSnapshot.exists) {
-            throw new Error("The invitation or group no longer exists.");
+        if (!inviteSnapshot.exists) {
+            throw new Error("This invitation no longer exists.");
         }
 
         const invite = inviteSnapshot.data();
-        const group = groupSnapshot.data();
 
         if (
             invite.status !== "pending" ||
@@ -705,14 +710,11 @@ async function acceptInvite(inviteId, data) {
             throw new Error("This invitation is no longer available.");
         }
 
-        if (group.members.includes(currentUser.uid)) {
-            throw new Error("You are already in this group.");
+        if (invite.groupId !== data.groupId) {
+            throw new Error("The invitation information does not match.");
         }
 
-        if (group.members.length >= 10) {
-            throw new Error("This group is already full.");
-        }
-
+        // Update invitation and group together.
         const batch = db.batch();
 
         batch.update(inviteRef, {
@@ -720,7 +722,9 @@ async function acceptInvite(inviteId, data) {
         });
 
         batch.update(groupRef, {
-            members: firebase.firestore.FieldValue.arrayUnion(currentUser.uid),
+            members: firebase.firestore.FieldValue.arrayUnion(
+                currentUser.uid
+            ),
             lastInviteId: inviteId
         });
 
@@ -731,7 +735,11 @@ async function acceptInvite(inviteId, data) {
     } catch (error) {
 
         showError("Could not accept invitation: " + error.message);
-        console.error(error);
+        console.error("Group invitation error:", error);
+
+    } finally {
+
+        button.disabled = false;
 
     }
 }
@@ -739,9 +747,11 @@ async function acceptInvite(inviteId, data) {
 
 // IGNORE INVITATION
 
-async function ignoreInvite(inviteId) {
+async function ignoreInvite(inviteId, button) {
 
     clearError();
+
+    button.disabled = true;
 
     try {
 
@@ -754,6 +764,7 @@ async function ignoreInvite(inviteId) {
     } catch (error) {
 
         showError("Could not ignore invitation: " + error.message);
+        button.disabled = false;
 
     }
 }
