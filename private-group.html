@@ -349,7 +349,6 @@ function cleanup() {
     unsubscribeMessages = null;
 }
 
-
 // AUTHENTICATION
 
 auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
@@ -359,6 +358,12 @@ auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
 
         if (!user) {
             cleanup();
+
+            // REMEMBER THAT THE USER WANTED PRIVATE GROUPS
+            sessionStorage.setItem(
+                "chattyAfterLogin",
+                "private-group.html"
+            );
 
             $("loading").textContent =
                 "You are not logged in. Returning to login...";
@@ -405,7 +410,6 @@ auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
     console.error(error);
 });
 
-
 // CREATE GROUP
 
 $("createGroupButton").addEventListener("click", async () => {
@@ -450,7 +454,6 @@ $("createGroupButton").addEventListener("click", async () => {
         $("createGroupButton").disabled = false;
     }
 });
-
 
 // GROUP LISTENER
 
@@ -498,7 +501,6 @@ function startGroupListener() {
             showError("Groups: " + error.message);
         });
 }
-
 
 // INVITATION LISTENER
 
@@ -561,7 +563,6 @@ function startInviteListener() {
         });
 }
 
-
 // INVITE USER
 
 $("inviteButton").addEventListener("click", inviteUser);
@@ -592,7 +593,6 @@ async function inviteUser() {
     $("inviteButton").disabled = true;
 
     try {
-
         const users = await db.collection("users")
             .where("username", "==", username)
             .limit(5)
@@ -673,10 +673,7 @@ async function inviteUser() {
     }
 }
 
-
 // ACCEPT INVITATION
-// IMPORTANT: Do not read the private group before joining it.
-// The invitation and membership update happen in one batch.
 
 async function acceptInvite(inviteId, data, button) {
 
@@ -694,7 +691,6 @@ async function acceptInvite(inviteId, data, button) {
         const inviteRef = db.collection("groupInvites").doc(inviteId);
         const groupRef = db.collection("privateGroups").doc(data.groupId);
 
-        // Read only the invitation.
         const inviteSnapshot = await inviteRef.get();
 
         if (!inviteSnapshot.exists) {
@@ -714,7 +710,6 @@ async function acceptInvite(inviteId, data, button) {
             throw new Error("The invitation information does not match.");
         }
 
-        // Update invitation and group together.
         const batch = db.batch();
 
         batch.update(inviteRef, {
@@ -744,7 +739,6 @@ async function acceptInvite(inviteId, data, button) {
     }
 }
 
-
 // IGNORE INVITATION
 
 async function ignoreInvite(inviteId, button) {
@@ -768,7 +762,6 @@ async function ignoreInvite(inviteId, button) {
 
     }
 }
-
 
 // OPEN GROUP
 
@@ -798,7 +791,6 @@ function openGroup(groupId, data) {
         block: "start"
     });
 }
-
 
 // LOAD MEMBERS
 
@@ -835,7 +827,6 @@ async function loadMembers(memberIds) {
 
     }
 }
-
 
 // GROUP MESSAGE LISTENER
 
@@ -914,7 +905,6 @@ function startGroupMessages() {
         });
 }
 
-
 // SEND GROUP MESSAGE
 
 async function sendGroupMessage() {
@@ -968,7 +958,6 @@ $("groupMessage").addEventListener("keydown", event => {
 
 });
 
-
 // BACK TO GROUPS
 
 $("backButton").addEventListener("click", () => {
@@ -984,7 +973,6 @@ $("backButton").addEventListener("click", () => {
     $("groupChatPanel").style.display = "none";
 
 });
-
 
 // LOG OUT
 
