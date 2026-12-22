@@ -123,8 +123,6 @@ header h2 {
     font-size: 13px;
 }
 
-/* PRIVATE CHAT BUTTON */
-
 #privateChatButton,
 #privateGroupButton {
     padding: 9px 14px;
@@ -315,32 +313,30 @@ header h2 {
     </main>
 </div>
 
-<!-- FIREBASE -->
-
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
 <script>
 
-// FIREBASE CONFIGURATION
-
 const firebaseConfig = {
-  apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGV3L489Q",
-  authDomain: "chatty-server-a47aa.firebaseapp.com",
-  projectId: "chatty-server-a47aa",
-  storageBucket: "chatty-server-a47aa.firebasestorage.app",
-  messagingSenderId: "579139719737",
-  appId: "1:579139719737:web:f37a39de056b02c686b3e8"
+    apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGV3L489Q",
+    authDomain: "chatty-server-a47aa.firebaseapp.com",
+    projectId: "chatty-server-a47aa",
+    storageBucket: "chatty-server-a47aa.firebasestorage.app",
+    messagingSenderId: "579139719737",
+    appId: "1:579139719737:web:f37a39de056b02c686b3e8"
 };
-// INITIALIZE FIREBASE
 
 firebase.initializeApp(firebaseConfig);
 
 const auth = firebase.auth();
 const db = firebase.firestore();
 
-// ELEMENTS
+// SET LOCAL AUTHENTICATION PERSISTENCE
+const authReady = auth.setPersistence(
+    firebase.auth.Auth.Persistence.LOCAL
+);
 
 const $ = id => document.getElementById(id);
 
@@ -364,16 +360,12 @@ const sendButton = $("sendButton");
 
 const statusText = $("status");
 
-// VARIABLES
-
 let isSignup = true;
 let currentUser = null;
 let currentUsername = "";
 let unsubscribeMessages = null;
 
 let profileSetupPromise = Promise.resolve();
-
-// SWITCH LOGIN / SIGNUP
 
 switchMode.addEventListener("click", () => {
     isSignup = !isSignup;
@@ -394,8 +386,6 @@ switchMode.addEventListener("click", () => {
 
     authError.textContent = "";
 });
-
-// LOGIN AND SIGNUP
 
 authButton.addEventListener("click", async () => {
     authError.textContent = "";
@@ -439,23 +429,18 @@ authButton.addEventListener("click", async () => {
     }
 
     try {
+        await authReady;
+
         if (signingUp) {
-
-            // CREATE FIREBASE AUTH ACCOUNT
-
             const result =
                 await auth.createUserWithEmailAndPassword(
                     email,
                     password
                 );
 
-            // SAVE USERNAME IN FIREBASE AUTH
-
             await result.user.updateProfile({
                 displayName: username
             });
-
-            // SAVE USER PROFILE IN FIRESTORE
 
             await db.collection("users")
                 .doc(result.user.uid)
@@ -466,9 +451,6 @@ authButton.addEventListener("click", async () => {
                 });
 
         } else {
-
-            // LOGIN
-
             await auth.signInWithEmailAndPassword(
                 email,
                 password
@@ -494,83 +476,78 @@ authButton.addEventListener("click", async () => {
 
 // AUTHENTICATION STATE
 
-auth.onAuthStateChanged(async user => {
-    if (!user) {
-        currentUser = null;
-        currentUsername = "";
+authReady.then(() => {
+    auth.onAuthStateChanged(async user => {
+        if (!user) {
+            currentUser = null;
+            currentUsername = "";
 
-        if (unsubscribeMessages) {
-            unsubscribeMessages();
-            unsubscribeMessages = null;
-        }
-
-        app.classList.add("hidden");
-        authScreen.classList.remove("hidden");
-        return;
-    }
-
-    currentUser = user;
-
-    try {
-        await profileSetupPromise;
-
-        // GET USER PROFILE FROM FIRESTORE
-
-        const profileRef = db.collection("users")
-            .doc(user.uid);
-
-        const profileSnapshot = await profileRef.get();
-
-        if (profileSnapshot.exists) {
-
-            currentUsername =
-                profileSnapshot.data().username;
-
-        } else {
-
-            // CREATE PROFILE FOR OLDER ACCOUNTS
-
-            let fallbackUsername =
-                user.displayName ||
-                (user.email || "User").split("@")[0];
-
-            fallbackUsername =
-                fallbackUsername.trim().slice(0, 20);
-
-            if (!fallbackUsername) {
-                fallbackUsername = "User";
+            if (unsubscribeMessages) {
+                unsubscribeMessages();
+                unsubscribeMessages = null;
             }
 
-            currentUsername = fallbackUsername;
-
-            await profileRef.set({
-                username: currentUsername,
-                createdAt:
-                    firebase.firestore.FieldValue.serverTimestamp()
-            });
+            app.classList.add("hidden");
+            authScreen.classList.remove("hidden");
+            return;
         }
 
-        // OPEN MAIN APP
+        currentUser = user;
 
-        authScreen.classList.add("hidden");
-        app.classList.remove("hidden");
+        try {
+            await profileSetupPromise;
 
-        $("userInfo").textContent =
-            "Logged in as " + currentUsername;
+            const profileRef = db.collection("users")
+                .doc(user.uid);
 
-        // START GLOBAL CHAT
+            const profileSnapshot = await profileRef.get();
 
-        startMessages();
+            if (profileSnapshot.exists) {
+                currentUsername =
+                    profileSnapshot.data().username;
+            } else {
+                let fallbackUsername =
+                    user.displayName ||
+                    (user.email || "User").split("@")[0];
 
-    } catch (error) {
-        console.error("Profile error:", error);
+                fallbackUsername =
+                    fallbackUsername.trim().slice(0, 20);
 
-        authScreen.classList.remove("hidden");
-        app.classList.add("hidden");
+                if (!fallbackUsername) {
+                    fallbackUsername = "User";
+                }
 
-        authError.textContent =
-            "Profile error: " + error.message;
-    }
+                currentUsername = fallbackUsername;
+
+                await profileRef.set({
+                    username: currentUsername,
+                    createdAt:
+                        firebase.firestore.FieldValue.serverTimestamp()
+                });
+            }
+
+            authScreen.classList.add("hidden");
+            app.classList.remove("hidden");
+
+            $("userInfo").textContent =
+                "Logged in as " + currentUsername;
+
+            startMessages();
+
+        } catch (error) {
+            console.error("Profile error:", error);
+
+            authScreen.classList.remove("hidden");
+            app.classList.add("hidden");
+
+            authError.textContent =
+                "Profile error: " + error.message;
+        }
+    });
+}).catch(error => {
+    authError.textContent =
+        "Firebase authentication error: " + error.message;
+    console.error(error);
 });
 
 // DISPLAY MESSAGES
@@ -629,7 +606,6 @@ function startMessages() {
         .onSnapshot(snapshot => {
             renderMessages(snapshot);
             statusText.textContent = "Connected";
-
         }, error => {
             statusText.textContent =
                 "Chat error: " + error.message;
@@ -672,11 +648,7 @@ async function sendMessage() {
     }
 }
 
-// SEND BUTTON
-
 sendButton.addEventListener("click", sendMessage);
-
-// ENTER TO SEND
 
 messageInput.addEventListener("keydown", event => {
     if (event.key === "Enter") {
@@ -686,8 +658,13 @@ messageInput.addEventListener("keydown", event => {
 
 // LOGOUT
 
-$("logoutButton").addEventListener("click", () => {
-    auth.signOut();
+$("logoutButton").addEventListener("click", async () => {
+    try {
+        await auth.signOut();
+    } catch (error) {
+        console.error("Logout error:", error);
+        statusText.textContent = "Logout failed: " + error.message;
+    }
 });
 
 </script>
