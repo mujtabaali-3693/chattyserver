@@ -1,0 +1,1016 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Private Chat - Chatty Server</title>
+<link rel="icon" type="image/png" href="./logo.png">
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #080817;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+button, input {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+header {
+    background: #111126;
+    border-bottom: 1px solid #763cff;
+    padding: 15px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+header h2 {
+    color: #bd69ff;
+    margin: 0;
+}
+
+.headerButtons {
+    display: flex;
+    gap: 8px;
+}
+
+.headerButtons button {
+    padding: 9px 12px;
+    border: 1px solid #bd69ff;
+    background: transparent;
+    color: white;
+    border-radius: 7px;
+}
+
+.container {
+    max-width: 1100px;
+    margin: auto;
+    padding: 20px;
+}
+
+h3 {
+    color: #d16bff;
+}
+
+.panel {
+    background: #111126;
+    border: 1px solid #38245c;
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 18px;
+}
+
+input {
+    width: 100%;
+    padding: 12px;
+    background: #080817;
+    color: white;
+    border: 1px solid #6434a8;
+    border-radius: 8px;
+    outline: none;
+    margin: 7px 0;
+}
+
+input:focus {
+    border-color: #d16bff;
+}
+
+.primary {
+    padding: 11px 15px;
+    background: linear-gradient(90deg, #792bff, #db45ff);
+    color: white;
+    border: 0;
+    border-radius: 8px;
+    font-weight: bold;
+}
+
+.secondary {
+    padding: 9px 13px;
+    background: transparent;
+    color: white;
+    border: 1px solid #bd69ff;
+    border-radius: 7px;
+}
+
+.danger {
+    border-color: #ff7777;
+    color: #ff9999;
+}
+
+.result, .request, .room {
+    background: #20203b;
+    border: 1px solid #38245c;
+    border-radius: 9px;
+    padding: 12px;
+    margin-top: 10px;
+    overflow-wrap: anywhere;
+}
+
+.result button, .request button {
+    margin-top: 9px;
+    margin-right: 6px;
+}
+
+.smallText {
+    color: #999;
+    font-size: 13px;
+}
+
+#pageStatus {
+    text-align: center;
+    color: #aaa;
+    padding: 10px;
+}
+
+#chatArea {
+    display: none;
+}
+
+#chatMessages {
+    height: 350px;
+    overflow-y: auto;
+    padding: 12px;
+    background: #080817;
+    border: 1px solid #38245c;
+    border-radius: 9px;
+}
+
+.chatMessage {
+    background: #20203b;
+    border-left: 3px solid #bd69ff;
+    padding: 10px;
+    margin: 9px 0;
+    border-radius: 7px;
+    overflow-wrap: anywhere;
+}
+
+.chatMessage.mine {
+    border-left-color: #25d9ff;
+}
+
+.chatName {
+    color: #d16bff;
+    font-size: 13px;
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+
+.chatTime {
+    color: #888;
+    font-size: 10px;
+    margin-top: 6px;
+}
+
+#sendArea {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+#privateMessage {
+    flex: 1;
+    min-width: 0;
+}
+
+#sendPrivateButton {
+    width: 85px;
+}
+
+.hidden {
+    display: none !important;
+}
+
+@media(max-width: 600px) {
+    header {
+        padding: 12px;
+    }
+
+    header h2 {
+        font-size: 18px;
+    }
+
+    .container {
+        padding: 12px;
+    }
+
+    .panel {
+        padding: 13px;
+    }
+
+    #chatMessages {
+        height: 300px;
+    }
+
+    #sendPrivateButton {
+        width: 70px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h2>Private Chat</h2>
+
+    <div class="headerButtons">
+        <button onclick="location.href='index.html'">
+            Global Chat
+        </button>
+
+        <button id="logoutButton">
+            Log out
+        </button>
+    </div>
+</header>
+
+<div class="container">
+
+    <div id="pageStatus">
+        Connecting to Chatty Server...
+    </div>
+
+    <div id="mainContent" class="hidden">
+
+        <div class="panel">
+            <h3>Find Someone</h3>
+
+            <p class="smallText">
+                Search for another user using their exact username.
+            </p>
+
+            <input
+                id="searchUsername"
+                type="text"
+                placeholder="Enter username..."
+                maxlength="20"
+            >
+
+            <button class="primary" id="searchButton">
+                Search
+            </button>
+
+            <div id="searchResults"></div>
+        </div>
+
+        <div class="panel">
+            <h3>Incoming Requests</h3>
+            <div id="incomingRequests">
+                <p class="smallText">Loading requests...</p>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Sent Requests</h3>
+            <div id="outgoingRequests">
+                <p class="smallText">Loading requests...</p>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Your Private Conversations</h3>
+            <div id="roomList">
+                <p class="smallText">Loading conversations...</p>
+            </div>
+        </div>
+
+        <div class="panel" id="chatArea">
+
+            <h3 id="chatTitle">Private Conversation</h3>
+
+            <div id="chatMessages"></div>
+
+            <div id="sendArea">
+                <input
+                    id="privateMessage"
+                    type="text"
+                    placeholder="Write a private message..."
+                    maxlength="1000"
+                >
+
+                <button class="primary" id="sendPrivateButton">
+                    Send
+                </button>
+            </div>
+
+            <button
+                class="secondary"
+                id="closeChatButton"
+                style="margin-top:10px"
+            >
+                Close Conversation
+            </button>
+
+        </div>
+
+    </div>
+</div>
+
+<!-- FIREBASE -->
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+<script>
+
+// FIREBASE CONFIGURATION
+
+const firebaseConfig = {
+    apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGVL3V489Q",
+    authDomain: "chatty-server-a47aa.firebaseapp.com",
+    projectId: "chatty-server-a47aa",
+    storageBucket: "chatty-server-a47aa.firebasestorage.app",
+    messagingSenderId: "579139719737",
+    appId: "1:579139719737:web:f37a39de056b02c686b3e8"
+};
+
+// INITIALIZE FIREBASE
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// ELEMENTS
+
+const $ = id => document.getElementById(id);
+
+let currentUser = null;
+let currentUsername = "";
+let currentRoomId = null;
+let currentRoomUser = "";
+
+let unsubscribeIncoming = null;
+let unsubscribeOutgoing = null;
+let unsubscribeRooms = null;
+let unsubscribePrivateMessages = null;
+
+const mainContent = $("mainContent");
+const pageStatus = $("pageStatus");
+
+// AUTHENTICATION
+
+auth.onAuthStateChanged(async user => {
+
+    if (!user) {
+        location.href = "index.html";
+        return;
+    }
+
+    currentUser = user;
+
+    try {
+
+        const profileRef = db.collection("users")
+            .doc(user.uid);
+
+        const profile = await profileRef.get();
+
+        if (!profile.exists) {
+
+            let fallback =
+                user.displayName ||
+                (user.email || "User").split("@")[0];
+
+            fallback = fallback.trim().slice(0, 20);
+
+            if (!fallback) fallback = "User";
+
+            await profileRef.set({
+                username: fallback,
+                createdAt:
+                    firebase.firestore.FieldValue.serverTimestamp()
+            });
+
+            currentUsername = fallback;
+
+        } else {
+
+            currentUsername = profile.data().username;
+
+        }
+
+        pageStatus.textContent =
+            "Logged in as " + currentUsername;
+
+        mainContent.classList.remove("hidden");
+
+        startRequestListeners();
+        startRoomListener();
+
+    } catch (error) {
+
+        pageStatus.textContent =
+            "Profile error: " + error.message;
+
+        console.error(error);
+
+    }
+
+});
+
+// SEARCH USERS
+
+$("searchButton").addEventListener("click", searchUsers);
+
+$("searchUsername").addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+        searchUsers();
+    }
+});
+
+async function searchUsers() {
+
+    const username = $("searchUsername").value.trim();
+
+    const results = $("searchResults");
+
+    results.innerHTML = "";
+
+    if (!username) {
+        results.textContent = "Enter a username first.";
+        return;
+    }
+
+    results.textContent = "Searching...";
+
+    try {
+
+        const snapshot = await db.collection("users")
+            .where("username", "==", username)
+            .get();
+
+        results.innerHTML = "";
+
+        if (snapshot.empty) {
+            results.textContent = "No user found.";
+            return;
+        }
+
+        snapshot.forEach(doc => {
+
+            if (doc.id === currentUser.uid) {
+                return;
+            }
+
+            const data = doc.data();
+
+            const div = document.createElement("div");
+            div.className = "result";
+
+            const name = document.createElement("strong");
+            name.textContent = data.username;
+
+            const button = document.createElement("button");
+            button.className = "primary";
+            button.textContent = "Send Request";
+
+            button.addEventListener("click", () => {
+                sendRequest(doc.id, data.username, button);
+            });
+
+            div.append(name, document.createElement("br"), button);
+
+            results.appendChild(div);
+
+        });
+
+        if (!results.children.length) {
+            results.textContent =
+                "You cannot send a request to yourself.";
+        }
+
+    } catch (error) {
+
+        results.textContent =
+            "Search error: " + error.message;
+
+        console.error(error);
+
+    }
+}
+
+// SEND PRIVATE REQUEST
+
+async function sendRequest(receiverId, receiverUsername, button) {
+
+    button.disabled = true;
+    button.textContent = "Sending...";
+
+    try {
+
+        const existing = await db.collection("chatRequests")
+            .where("senderId", "==", currentUser.uid)
+            .where("receiverId", "==", receiverId)
+            .get();
+
+        const alreadyExists = existing.docs.some(doc => {
+            return ["pending", "accepted"].includes(
+                doc.data().status
+            );
+        });
+
+        if (alreadyExists) {
+            alert("You already have a pending or accepted request with this user.");
+            button.textContent = "Already Sent";
+            return;
+        }
+
+        await db.collection("chatRequests").add({
+
+            senderId: currentUser.uid,
+
+            senderUsername: currentUsername,
+
+            receiverId: receiverId,
+
+            receiverUsername: receiverUsername,
+
+            status: "pending",
+
+            createdAt:
+                firebase.firestore.FieldValue.serverTimestamp()
+
+        });
+
+        button.textContent = "Request Sent";
+
+    } catch (error) {
+
+        alert("Could not send request: " + error.message);
+
+        console.error(error);
+
+        button.disabled = false;
+        button.textContent = "Send Request";
+
+    }
+
+}
+
+// REQUEST LISTENERS
+
+function startRequestListeners() {
+
+    // INCOMING REQUESTS
+
+    unsubscribeIncoming = db.collection("chatRequests")
+        .where("receiverId", "==", currentUser.uid)
+        .onSnapshot(snapshot => {
+
+            const box = $("incomingRequests");
+            box.innerHTML = "";
+
+            const pending = snapshot.docs.filter(doc =>
+                doc.data().status === "pending"
+            );
+
+            if (!pending.length) {
+                box.textContent = "No new requests.";
+                return;
+            }
+
+            pending.forEach(doc => {
+
+                const data = doc.data();
+
+                const div = document.createElement("div");
+                div.className = "request";
+
+                const name = document.createElement("strong");
+                name.textContent = data.senderUsername;
+
+                const accept = document.createElement("button");
+                accept.className = "primary";
+                accept.textContent = "Accept";
+
+                accept.addEventListener("click", () => {
+                    acceptRequest(doc.id, accept);
+                });
+
+                const ignore = document.createElement("button");
+                ignore.className = "secondary danger";
+                ignore.textContent = "Ignore";
+
+                ignore.addEventListener("click", () => {
+                    ignoreRequest(doc.id, ignore);
+                });
+
+                div.append(
+                    name,
+                    document.createElement("br"),
+                    accept,
+                    ignore
+                );
+
+                box.appendChild(div);
+
+            });
+
+        }, error => {
+            $("incomingRequests").textContent =
+                "Error: " + error.message;
+        });
+
+    // OUTGOING REQUESTS
+
+    unsubscribeOutgoing = db.collection("chatRequests")
+        .where("senderId", "==", currentUser.uid)
+        .onSnapshot(snapshot => {
+
+            const box = $("outgoingRequests");
+            box.innerHTML = "";
+
+            const pending = snapshot.docs.filter(doc =>
+                doc.data().status === "pending"
+            );
+
+            if (!pending.length) {
+                box.textContent = "No pending sent requests.";
+                return;
+            }
+
+            pending.forEach(doc => {
+
+                const data = doc.data();
+
+                const div = document.createElement("div");
+                div.className = "request";
+
+                div.textContent =
+                    data.receiverUsername + " — Waiting for response";
+
+                box.appendChild(div);
+
+            });
+
+        }, error => {
+            $("outgoingRequests").textContent =
+                "Error: " + error.message;
+        });
+
+}
+
+// ACCEPT REQUEST
+
+async function acceptRequest(requestId, button) {
+
+    button.disabled = true;
+    button.textContent = "Accepting...";
+
+    try {
+
+        const requestRef = db.collection("chatRequests")
+            .doc(requestId);
+
+        const requestDoc = await requestRef.get();
+
+        if (!requestDoc.exists) {
+            throw new Error("Request not found.");
+        }
+
+        const data = requestDoc.data();
+
+        if (
+            data.receiverId !== currentUser.uid ||
+            data.status !== "pending"
+        ) {
+            throw new Error("This request is no longer available.");
+        }
+
+        // ACCEPT REQUEST
+
+        await requestRef.update({
+            status: "accepted"
+        });
+
+        // CREATE PRIVATE ROOM
+
+        await db.collection("privateRooms")
+            .doc(requestId)
+            .set({
+
+                members: [
+                    data.senderId,
+                    data.receiverId
+                ],
+
+                requestId: requestId,
+
+                createdAt:
+                    firebase.firestore.FieldValue.serverTimestamp()
+
+            });
+
+        alert("Request accepted! Your private chat is ready.");
+
+    } catch (error) {
+
+        alert("Could not accept request: " + error.message);
+
+        console.error(error);
+
+        button.disabled = false;
+        button.textContent = "Accept";
+
+    }
+
+}
+
+// IGNORE REQUEST
+
+async function ignoreRequest(requestId, button) {
+
+    button.disabled = true;
+
+    try {
+
+        await db.collection("chatRequests")
+            .doc(requestId)
+            .update({
+                status: "ignored"
+            });
+
+    } catch (error) {
+
+        alert("Could not ignore request: " + error.message);
+
+        console.error(error);
+
+        button.disabled = false;
+
+    }
+
+}
+
+// PRIVATE ROOM LIST
+
+function startRoomListener() {
+
+    unsubscribeRooms = db.collection("privateRooms")
+        .where("members", "array-contains", currentUser.uid)
+        .onSnapshot(async snapshot => {
+
+            const box = $("roomList");
+            box.innerHTML = "";
+
+            if (snapshot.empty) {
+                box.textContent =
+                    "You don't have any private conversations yet.";
+                return;
+            }
+
+            for (const doc of snapshot.docs) {
+
+                const data = doc.data();
+
+                const otherUserId = data.members.find(
+                    id => id !== currentUser.uid
+                );
+
+                if (!otherUserId) continue;
+
+                try {
+
+                    const profile = await db.collection("users")
+                        .doc(otherUserId)
+                        .get();
+
+                    const otherUsername = profile.exists
+                        ? profile.data().username
+                        : "Unknown User";
+
+                    const div = document.createElement("div");
+                    div.className = "room";
+
+                    const name = document.createElement("strong");
+                    name.textContent = otherUsername;
+
+                    const openButton = document.createElement("button");
+                    openButton.className = "primary";
+                    openButton.textContent = "Open Chat";
+
+                    openButton.addEventListener("click", () => {
+                        openPrivateChat(doc.id, otherUsername);
+                    });
+
+                    div.append(
+                        name,
+                        document.createElement("br"),
+                        openButton
+                    );
+
+                    box.appendChild(div);
+
+                } catch (error) {
+
+                    console.error("Could not load user:", error);
+
+                }
+
+            }
+
+        }, error => {
+
+            $("roomList").textContent =
+                "Room error: " + error.message;
+
+            console.error(error);
+
+        });
+
+}
+
+// OPEN PRIVATE CHAT
+
+function openPrivateChat(roomId, username) {
+
+    currentRoomId = roomId;
+    currentRoomUser = username;
+
+    $("chatTitle").textContent =
+        "Chat with " + username;
+
+    $("chatArea").style.display = "block";
+
+    $("chatMessages").innerHTML =
+        '<p class="smallText">Loading messages...</p>';
+
+    if (unsubscribePrivateMessages) {
+        unsubscribePrivateMessages();
+    }
+
+    unsubscribePrivateMessages =
+        db.collection("privateRooms")
+        .doc(roomId)
+        .collection("messages")
+        .orderBy("createdAt", "asc")
+        .limitToLast(100)
+        .onSnapshot(snapshot => {
+
+            renderPrivateMessages(snapshot);
+
+        }, error => {
+
+            $("chatMessages").textContent =
+                "Chat error: " + error.message;
+
+            console.error(error);
+
+        });
+
+    $("chatArea").scrollIntoView({
+        behavior: "smooth"
+    });
+
+}
+
+// DISPLAY PRIVATE MESSAGES
+
+function renderPrivateMessages(snapshot) {
+
+    const box = $("chatMessages");
+    box.innerHTML = "";
+
+    if (snapshot.empty) {
+        box.textContent =
+            "No messages yet. Say hello!";
+        return;
+    }
+
+    snapshot.forEach(doc => {
+
+        const data = doc.data();
+
+        const div = document.createElement("div");
+
+        div.className = "chatMessage" +
+            (data.uid === currentUser.uid ? " mine" : "");
+
+        const name = document.createElement("div");
+        name.className = "chatName";
+        name.textContent = data.username || "User";
+
+        const body = document.createElement("div");
+        body.textContent = data.text || "";
+
+        const time = document.createElement("div");
+        time.className = "chatTime";
+
+        time.textContent =
+            data.createdAt && data.createdAt.toDate
+            ? data.createdAt.toDate().toLocaleString()
+            : "Sending...";
+
+        div.append(name, body, time);
+
+        box.appendChild(div);
+
+    });
+
+    box.scrollTop = box.scrollHeight;
+
+}
+
+// SEND PRIVATE MESSAGE
+
+async function sendPrivateMessage() {
+
+    const message = $("privateMessage").value.trim();
+
+    if (!message || !currentRoomId) return;
+
+    $("sendPrivateButton").disabled = true;
+
+    try {
+
+        await db.collection("privateRooms")
+            .doc(currentRoomId)
+            .collection("messages")
+            .add({
+
+                uid: currentUser.uid,
+
+                username: currentUsername,
+
+                text: message,
+
+                createdAt:
+                    firebase.firestore.FieldValue.serverTimestamp()
+
+            });
+
+        $("privateMessage").value = "";
+
+    } catch (error) {
+
+        alert("Could not send message: " + error.message);
+
+        console.error(error);
+
+    } finally {
+
+        $("sendPrivateButton").disabled = false;
+
+        $("privateMessage").focus();
+
+    }
+
+}
+
+$("sendPrivateButton").addEventListener(
+    "click",
+    sendPrivateMessage
+);
+
+$("privateMessage").addEventListener("keydown", event => {
+
+    if (event.key === "Enter") {
+        sendPrivateMessage();
+    }
+
+});
+
+// CLOSE CHAT
+
+$("closeChatButton").addEventListener("click", () => {
+
+    if (unsubscribePrivateMessages) {
+        unsubscribePrivateMessages();
+        unsubscribePrivateMessages = null;
+    }
+
+    currentRoomId = null;
+
+    $("chatArea").style.display = "none";
+
+});
+
+// LOGOUT
+
+$("logoutButton").addEventListener("click", async () => {
+
+    await auth.signOut();
+
+    location.href = "index.html";
+
+});
+
+</script>
+
+</body>
+</html>
