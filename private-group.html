@@ -1,0 +1,841 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Private Groups - Chatty Server</title>
+<link rel="icon" type="image/png" href="./logo.png">
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #080817;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+header {
+    background: #111126;
+    border-bottom: 1px solid #763cff;
+    padding: 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+header h2 { color: #bd69ff; margin: 0; }
+
+button, input { font: inherit; }
+button {
+    cursor: pointer;
+    border: 0;
+    border-radius: 7px;
+    padding: 10px 14px;
+    color: white;
+    background: #8c3cff;
+}
+
+button:hover { box-shadow: 0 0 12px #a13cff; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+
+.secondary {
+    background: transparent;
+    border: 1px solid #bd69ff;
+}
+
+input {
+    width: 100%;
+    padding: 12px;
+    margin: 8px 0;
+    background: #080817;
+    color: white;
+    border: 1px solid #6434a8;
+    border-radius: 8px;
+}
+
+.container {
+    max-width: 950px;
+    margin: auto;
+    padding: 18px;
+}
+
+.panel {
+    background: #111126;
+    border: 1px solid #38245c;
+    border-radius: 12px;
+    padding: 15px;
+    margin-bottom: 16px;
+}
+
+h3 { color: #d16bff; }
+
+.small, .status {
+    color: #aaa;
+    font-size: 13px;
+}
+
+.card {
+    background: #20203b;
+    padding: 12px;
+    border-radius: 8px;
+    margin: 9px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.card span { overflow-wrap: anywhere; }
+
+.actions {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.empty {
+    color: #999;
+    text-align: center;
+    padding: 15px;
+}
+
+#groupChatPanel { display: none; }
+
+#groupMessages {
+    height: 350px;
+    overflow-y: auto;
+    background: #080817;
+    border: 1px solid #38245c;
+    border-radius: 9px;
+    padding: 12px;
+}
+
+.message {
+    background: #20203b;
+    border-left: 3px solid #bd69ff;
+    border-radius: 8px;
+    padding: 10px;
+    margin: 9px 0;
+    overflow-wrap: anywhere;
+}
+
+.message.mine { border-left-color: #25d9ff; }
+
+.messageName {
+    color: #d16bff;
+    font-weight: bold;
+    font-size: 13px;
+    margin-bottom: 5px;
+}
+
+.messageTime {
+    color: #888;
+    font-size: 10px;
+    margin-top: 6px;
+}
+
+#sendArea {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+#groupMessage {
+    flex: 1;
+    min-width: 0;
+}
+
+#pageError {
+    color: #ff7777;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+@media(max-width:550px) {
+    header h2 { font-size: 17px; }
+    header button { padding: 8px; font-size: 12px; }
+    .container { padding: 10px; }
+    #groupMessages { height: 300px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h2>Private Groups</h2>
+    <div class="actions">
+        <button class="secondary"
+            onclick="location.href='./private.html'">
+            Private Chat
+        </button>
+        <button class="secondary"
+            onclick="location.href='./index.html'">
+            Global Chat
+        </button>
+        <button class="secondary" id="logoutButton">
+            Log out
+        </button>
+    </div>
+</header>
+
+<div class="container">
+
+    <div id="loading" class="panel">
+        Connecting to Chatty Server...
+    </div>
+
+    <div id="mainContent" style="display:none">
+
+        <div class="panel">
+            <h3>Create a Group</h3>
+            <p class="small">
+                Create a private group and invite up to 9 other people.
+            </p>
+
+            <input id="groupName"
+                type="text"
+                placeholder="Enter group name"
+                maxlength="40">
+
+            <button id="createGroupButton">
+                Create Group
+            </button>
+        </div>
+
+        <div class="panel">
+            <h3>Group Invitations</h3>
+            <div id="incomingInvites">
+                <p class="empty">Loading invitations...</p>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Your Groups</h3>
+            <div id="groupList">
+                <p class="empty">Loading groups...</p>
+            </div>
+        </div>
+
+        <div class="panel" id="groupChatPanel">
+            <h3 id="groupTitle">Group Chat</h3>
+            <p id="memberCount" class="small"></p>
+
+            <button class="secondary" id="backButton">
+                Back to groups
+            </button>
+
+            <div id="groupStatus" class="status">
+                Connecting...
+            </div>
+
+            <div id="groupMessages" style="margin-top:10px">
+                <p class="empty">Loading messages...</p>
+            </div>
+
+            <div id="sendArea">
+                <input id="groupMessage"
+                    type="text"
+                    placeholder="Write a group message..."
+                    maxlength="1000">
+
+                <button id="sendButton">Send</button>
+            </div>
+
+            <div id="inviteArea" style="margin-top:18px">
+                <h3>Invite Someone</h3>
+                <p class="small">
+                    Only the group creator can invite people.
+                    Maximum 10 members total.
+                </p>
+
+                <input id="inviteUsername"
+                    type="text"
+                    placeholder="Enter exact username"
+                    maxlength="20">
+
+                <button id="inviteButton">
+                    Send Invitation
+                </button>
+            </div>
+
+            <div id="memberList" style="margin-top:15px"></div>
+        </div>
+
+    </div>
+
+    <p id="pageError"></p>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+    apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGVL3V489Q",
+    authDomain: "chatty-server-a47aa.firebaseapp.com",
+    projectId: "chatty-server-a47aa",
+    storageBucket: "chatty-server-a47aa.firebasestorage.app",
+    messagingSenderId: "579139719737",
+    appId: "1:579139719737:web:f37a39de056b02c686b3e8"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const $ = id => document.getElementById(id);
+
+let currentUser = null;
+let currentUsername = "";
+let currentGroupId = null;
+let currentGroupData = null;
+
+let unsubscribeGroups = null;
+let unsubscribeInvites = null;
+let unsubscribeMessages = null;
+
+function showError(message) {
+    $("pageError").textContent = message;
+}
+
+function clearError() {
+    $("pageError").textContent = "";
+}
+
+function showEmpty(container, message) {
+    container.innerHTML = "";
+    const p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = message;
+    container.appendChild(p);
+}
+
+function makeText(tag, className, value) {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = value;
+    return element;
+}
+
+function cleanup() {
+    if (unsubscribeGroups) unsubscribeGroups();
+    if (unsubscribeInvites) unsubscribeInvites();
+    if (unsubscribeMessages) unsubscribeMessages();
+
+    unsubscribeGroups = null;
+    unsubscribeInvites = null;
+    unsubscribeMessages = null;
+}
+
+
+// AUTHENTICATION
+
+auth.onAuthStateChanged(async user => {
+    if (!user) {
+        cleanup();
+        location.href = "./index.html";
+        return;
+    }
+
+    currentUser = user;
+
+    try {
+        const profile = await db.collection("users")
+            .doc(user.uid).get();
+
+        if (!profile.exists) {
+            throw new Error("Your user profile was not found.");
+        }
+
+        currentUsername = profile.data().username;
+
+        $("loading").style.display = "none";
+        $("mainContent").style.display = "block";
+
+        startGroupListener();
+        startInviteListener();
+
+    } catch (error) {
+        $("loading").textContent = "Could not load your profile.";
+        showError(error.message);
+        console.error(error);
+    }
+});
+
+
+// CREATE GROUP
+
+$("createGroupButton").addEventListener("click", async () => {
+    clearError();
+
+    const name = $("groupName").value.trim();
+
+    if (!name) {
+        showError("Enter a group name.");
+        return;
+    }
+
+    $("createGroupButton").disabled = true;
+
+    try {
+        const groupRef = db.collection("privateGroups").doc();
+
+        await groupRef.set({
+            name: name,
+            creatorId: currentUser.uid,
+            creatorUsername: currentUsername,
+            members: [currentUser.uid],
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            lastInviteId: null
+        });
+
+        $("groupName").value = "";
+        alert("Your group has been created!");
+
+    } catch (error) {
+        showError("Could not create group: " + error.message);
+        console.error(error);
+    } finally {
+        $("createGroupButton").disabled = false;
+    }
+});
+
+
+// GROUP LISTENER
+
+function startGroupListener() {
+    if (unsubscribeGroups) unsubscribeGroups();
+
+    unsubscribeGroups = db.collection("privateGroups")
+        .where("members", "array-contains", currentUser.uid)
+        .onSnapshot(snapshot => {
+            const container = $("groupList");
+            container.innerHTML = "";
+
+            if (snapshot.empty) {
+                showEmpty(container, "You haven't joined any groups yet.");
+                return;
+            }
+
+            snapshot.forEach(doc => {
+                const data = doc.data();
+
+                const card = document.createElement("div");
+                card.className = "card";
+
+                const info = document.createElement("span");
+                info.textContent =
+                    data.name + " (" + data.members.length + "/10 members)";
+
+                const open = document.createElement("button");
+                open.textContent = "Open Group";
+
+                open.addEventListener("click", () => {
+                    openGroup(doc.id, data);
+                });
+
+                card.append(info, open);
+                container.appendChild(card);
+            });
+
+        }, error => {
+            showError("Groups: " + error.message);
+        });
+}
+
+
+// INVITATION LISTENER
+
+function startInviteListener() {
+    if (unsubscribeInvites) unsubscribeInvites();
+
+    unsubscribeInvites = db.collection("groupInvites")
+        .where("receiverId", "==", currentUser.uid)
+        .where("status", "==", "pending")
+        .onSnapshot(snapshot => {
+            const container = $("incomingInvites");
+            container.innerHTML = "";
+
+            if (snapshot.empty) {
+                showEmpty(container, "No group invitations.");
+                return;
+            }
+
+            snapshot.forEach(doc => {
+                const data = doc.data();
+
+                const card = document.createElement("div");
+                card.className = "card";
+
+                const info = document.createElement("span");
+                info.textContent =
+                    data.senderUsername + " invited you to " + data.groupName;
+
+                const actions = document.createElement("div");
+                actions.className = "actions";
+
+                const accept = document.createElement("button");
+                accept.textContent = "Accept";
+                accept.addEventListener("click", () => {
+                    acceptInvite(doc.id, data);
+                });
+
+                const ignore = document.createElement("button");
+                ignore.textContent = "Ignore";
+                ignore.className = "secondary";
+                ignore.addEventListener("click", () => {
+                    ignoreInvite(doc.id);
+                });
+
+                actions.append(accept, ignore);
+                card.append(info, actions);
+                container.appendChild(card);
+            });
+
+        }, error => {
+            showError("Invitations: " + error.message);
+        });
+}
+
+
+// INVITE USER
+
+$("inviteButton").addEventListener("click", inviteUser);
+
+async function inviteUser() {
+    clearError();
+
+    if (!currentGroupId || !currentGroupData) return;
+
+    if (currentGroupData.creatorId !== currentUser.uid) {
+        showError("Only the group creator can invite people.");
+        return;
+    }
+
+    if (currentGroupData.members.length >= 10) {
+        showError("This group already has 10 members.");
+        return;
+    }
+
+    const username = $("inviteUsername").value.trim();
+
+    if (!username) {
+        showError("Enter a username.");
+        return;
+    }
+
+    $("inviteButton").disabled = true;
+
+    try {
+        const users = await db.collection("users")
+            .where("username", "==", username)
+            .limit(5)
+            .get();
+
+        let target = null;
+
+        users.forEach(doc => {
+            if (doc.id !== currentUser.uid) target = doc;
+        });
+
+        if (!target) {
+            throw new Error("No other user found with that username.");
+        }
+
+        if (currentGroupData.members.includes(target.id)) {
+            throw new Error("That person is already in this group.");
+        }
+
+        const existing = await db.collection("groupInvites")
+            .where("groupId", "==", currentGroupId)
+            .where("receiverId", "==", target.id)
+            .get();
+
+        let alreadyInvited = false;
+
+        existing.forEach(doc => {
+            if (doc.data().status === "pending" ||
+                doc.data().status === "accepted") {
+                alreadyInvited = true;
+            }
+        });
+
+        if (alreadyInvited) {
+            throw new Error("This person already has an invitation or is a member.");
+        }
+
+        await db.collection("groupInvites").add({
+            groupId: currentGroupId,
+            groupName: currentGroupData.name,
+            senderId: currentUser.uid,
+            senderUsername: currentUsername,
+            receiverId: target.id,
+            receiverUsername: target.data().username,
+            status: "pending",
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        $("inviteUsername").value = "";
+        alert("Group invitation sent!");
+
+    } catch (error) {
+        showError("Could not invite user: " + error.message);
+        console.error(error);
+    } finally {
+        $("inviteButton").disabled = false;
+    }
+}
+
+
+// ACCEPT INVITATION
+
+async function acceptInvite(inviteId, data) {
+    clearError();
+
+    try {
+        const inviteRef = db.collection("groupInvites").doc(inviteId);
+        const groupRef = db.collection("privateGroups").doc(data.groupId);
+
+        const [inviteSnapshot, groupSnapshot] = await Promise.all([
+            inviteRef.get(),
+            groupRef.get()
+        ]);
+
+        if (!inviteSnapshot.exists || !groupSnapshot.exists) {
+            throw new Error("The invitation or group no longer exists.");
+        }
+
+        const invite = inviteSnapshot.data();
+        const group = groupSnapshot.data();
+
+        if (invite.status !== "pending" ||
+            invite.receiverId !== currentUser.uid) {
+            throw new Error("This invitation is no longer available.");
+        }
+
+        if (group.members.includes(currentUser.uid)) {
+            throw new Error("You are already in this group.");
+        }
+
+        if (group.members.length >= 10) {
+            throw new Error("This group is already full.");
+        }
+
+        // Both changes happen together.
+        const batch = db.batch();
+
+        batch.update(inviteRef, {
+            status: "accepted"
+        });
+
+        batch.update(groupRef, {
+            members: firebase.firestore.FieldValue.arrayUnion(currentUser.uid),
+            lastInviteId: inviteId
+        });
+
+        await batch.commit();
+
+        alert("Invitation accepted! You joined the group.");
+
+    } catch (error) {
+        showError("Could not accept invitation: " + error.message);
+        console.error(error);
+    }
+}
+
+
+// IGNORE INVITATION
+
+async function ignoreInvite(inviteId) {
+    clearError();
+
+    try {
+        await db.collection("groupInvites")
+            .doc(inviteId)
+            .update({ status: "ignored" });
+    } catch (error) {
+        showError("Could not ignore invitation: " + error.message);
+    }
+}
+
+
+// OPEN GROUP
+
+function openGroup(groupId, data) {
+    currentGroupId = groupId;
+    currentGroupData = data;
+
+    $("groupChatPanel").style.display = "block";
+    $("groupTitle").textContent = data.name;
+    $("memberCount").textContent =
+        data.members.length + " / 10 members";
+
+    const isCreator = data.creatorId === currentUser.uid;
+    $("inviteArea").style.display = isCreator ? "block" : "none";
+
+    loadMembers(data.members);
+    startGroupMessages();
+
+    $("groupChatPanel").scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+}
+
+
+// LOAD MEMBERS
+
+async function loadMembers(memberIds) {
+    const container = $("memberList");
+    container.innerHTML = "<h3>Group Members</h3>";
+
+    for (const uid of memberIds) {
+        try {
+            const profile = await db.collection("users").doc(uid).get();
+
+            const username = profile.exists
+                ? profile.data().username
+                : "User";
+
+            const p = document.createElement("p");
+            p.className = "small";
+            p.textContent = username +
+                (uid === currentGroupData.creatorId ? " (Creator)" : "");
+
+            container.appendChild(p);
+        } catch (error) {
+            console.error(error);
+        }
+    }
+}
+
+
+// GROUP MESSAGE LISTENER
+
+function startGroupMessages() {
+    if (unsubscribeMessages) unsubscribeMessages();
+
+    $("groupStatus").textContent = "Connecting...";
+    showEmpty($("groupMessages"), "Loading messages...");
+
+    unsubscribeMessages = db.collection("privateGroups")
+        .doc(currentGroupId)
+        .collection("messages")
+        .orderBy("createdAt", "asc")
+        .onSnapshot(snapshot => {
+            const container = $("groupMessages");
+            container.innerHTML = "";
+
+            if (snapshot.empty) {
+                showEmpty(container, "Start the group conversation!");
+            }
+
+            snapshot.forEach(doc => {
+                const data = doc.data();
+
+                const message = document.createElement("div");
+                message.className = "message" +
+                    (data.uid === currentUser.uid ? " mine" : "");
+
+                message.appendChild(
+                    makeText("div", "messageName", data.username || "User")
+                );
+
+                message.appendChild(
+                    makeText("div", "", data.text || "")
+                );
+
+                const time = data.createdAt && data.createdAt.toDate
+                    ? data.createdAt.toDate().toLocaleString()
+                    : "Sending...";
+
+                message.appendChild(
+                    makeText("div", "messageTime", time)
+                );
+
+                container.appendChild(message);
+            });
+
+            container.scrollTop = container.scrollHeight;
+            $("groupStatus").textContent = "Connected";
+
+        }, error => {
+            $("groupStatus").textContent =
+                "Chat error: " + error.message;
+            console.error(error);
+        });
+}
+
+
+// SEND GROUP MESSAGE
+
+async function sendGroupMessage() {
+    const text = $("groupMessage").value.trim();
+
+    if (!text || !currentGroupId) return;
+
+    $("sendButton").disabled = true;
+
+    try {
+        await db.collection("privateGroups")
+            .doc(currentGroupId)
+            .collection("messages")
+            .add({
+                uid: currentUser.uid,
+                username: currentUsername,
+                text: text,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+
+        $("groupMessage").value = "";
+
+    } catch (error) {
+        $("groupStatus").textContent =
+            "Could not send: " + error.message;
+        console.error(error);
+    } finally {
+        $("sendButton").disabled = false;
+        $("groupMessage").focus();
+    }
+}
+
+$("sendButton").addEventListener("click", sendGroupMessage);
+
+$("groupMessage").addEventListener("keydown", event => {
+    if (event.key === "Enter") sendGroupMessage();
+});
+
+
+// BACK TO GROUPS
+
+$("backButton").addEventListener("click", () => {
+    if (unsubscribeMessages) {
+        unsubscribeMessages();
+        unsubscribeMessages = null;
+    }
+
+    currentGroupId = null;
+    currentGroupData = null;
+    $("groupChatPanel").style.display = "none";
+});
+
+
+// LOG OUT
+
+$("logoutButton").addEventListener("click", async () => {
+    cleanup();
+    await auth.signOut();
+});
+</script>
+
+</body>
+</html>
