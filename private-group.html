@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -43,11 +42,20 @@ h3{color:#d16bff}
 .callPanel{background:#20203b;border:1px solid #6434a8;border-radius:9px;padding:12px;margin:14px 0}
 .callStatus{font-size:13px;color:#bba6dd;margin:8px 0}
 #remoteAudios{display:none}
+
+/* Group call button is always visible */
+#groupCallButton{
+    display:inline-block;
+    visibility:visible;
+    opacity:1;
+    min-width:150px;
+}
+
 @media(max-width:550px){
- header h2{font-size:17px}
- header button{padding:8px;font-size:12px}
- .container{padding:10px}
- #groupMessages{height:300px}
+    header h2{font-size:17px}
+    header button{padding:8px;font-size:12px}
+    .container{padding:10px}
+    #groupMessages{height:300px}
 }
 </style>
 </head>
@@ -101,10 +109,14 @@ h3{color:#d16bff}
                     Start a call or join an active call. Other members can join from this group.
                 </p>
 
-                <button id="groupCallButton">Start Group Call</button>
+                <button id="groupCallButton" type="button">
+                    Start Group Call
+                </button>
+
                 <button id="leaveGroupCallButton" class="secondary" style="display:none">
                     Leave Call
                 </button>
+
                 <button id="muteGroupCallButton" class="secondary" style="display:none">
                     Mute Microphone
                 </button>
@@ -189,12 +201,12 @@ h3{color:#d16bff}
 
 <script>
 const firebaseConfig = {
-  apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGV3L489Q",
-  authDomain: "chatty-server-a47aa.firebaseapp.com",
-  projectId: "chatty-server-a47aa",
-  storageBucket: "chatty-server-a47aa.firebasestorage.app",
-  messagingSenderId: "579139719737",
-  appId: "1:579139719737:web:f37a39de056b02c686b3e8"
+    apiKey: "AIzaSyAst1ULH05vx754NMG0I9NTSnfGV3L489Q",
+    authDomain: "chatty-server-a47aa.firebaseapp.com",
+    projectId: "chatty-server-a47aa",
+    storageBucket: "chatty-server-a47aa.firebasestorage.app",
+    messagingSenderId: "579139719737",
+    appId: "1:579139719737:web:f37a39de056b02c686b3e8"
 };
 
 firebase.initializeApp(firebaseConfig);
@@ -547,6 +559,16 @@ async function acceptInvite(inviteId, data, button) {
             throw new Error("The invitation information does not match.");
         }
 
+        const groupSnapshot = await groupRef.get();
+
+        if (!groupSnapshot.exists) throw new Error("This group no longer exists.");
+
+        const groupData = groupSnapshot.data();
+
+        if (groupData.members.length >= 10) {
+            throw new Error("This group already has 10 members.");
+        }
+
         const batch = db.batch();
 
         batch.update(inviteRef, { status: "accepted" });
@@ -591,6 +613,11 @@ function openGroup(groupId, data) {
         return;
     }
 
+    if (unsubscribeGroupCall) {
+        unsubscribeGroupCall();
+        unsubscribeGroupCall = null;
+    }
+
     currentGroupId = groupId;
     currentGroupData = data;
 
@@ -601,9 +628,11 @@ function openGroup(groupId, data) {
     $("inviteArea").style.display =
         data.creatorId === currentUser.uid ? "block" : "none";
 
+    updateCallButtons();
     loadMembers(data.members);
     startGroupMessages();
     checkGroupCall();
+    watchGroupCallStatus();
 
     $("groupChatPanel").scrollIntoView({
         behavior: "smooth",
@@ -768,12 +797,25 @@ function setCallStatus(message) {
     $("groupCallStatus").textContent = message;
 }
 
-// UPDATED BUTTON DISPLAY
+// BUTTON DISPLAY FIX
 
 function updateCallButtons() {
     const button = $("groupCallButton");
 
-    button.style.display = groupCallJoined ? "none" : "inline-block";
+    // Keep the button visible at all times.
+    button.style.display = "inline-block";
+    button.style.visibility = "visible";
+    button.style.opacity = "1";
+
+    if (groupCallJoined) {
+        button.textContent = "You're in the call";
+        button.disabled = true;
+    } else {
+        button.disabled = false;
+        button.textContent = groupCallActive
+            ? "Join Group Call"
+            : "Start Group Call";
+    }
 
     $("leaveGroupCallButton").style.display =
         groupCallJoined ? "inline-block" : "none";
@@ -781,15 +823,11 @@ function updateCallButtons() {
     $("muteGroupCallButton").style.display =
         groupCallJoined ? "inline-block" : "none";
 
-    button.textContent = groupCallActive
-        ? "Join Group Call"
-        : "Start Group Call";
-
     $("muteGroupCallButton").textContent =
         groupCallMuted ? "Unmute Microphone" : "Mute Microphone";
 }
 
-// UPDATED CALL CHECK
+// CHECK CALL
 
 async function checkGroupCall() {
     if (!currentGroupId) return;
@@ -812,6 +850,7 @@ async function checkGroupCall() {
 
     } catch (error) {
         setCallStatus("Could not check group call: " + error.message);
+        console.error(error);
     }
 }
 
@@ -884,7 +923,7 @@ async function startOrJoinGroupCall() {
         cleanupGroupCall(false);
         await checkGroupCall();
     } finally {
-        $("groupCallButton").disabled = false;
+        updateCallButtons();
     }
 }
 
@@ -1254,13 +1293,13 @@ function cleanupGroupCall(resetStatus = true) {
     groupCallJoined = false;
     groupCallMuted = false;
 
-    updateCallButtons();
-
     if (resetStatus) {
         groupCallActive = false;
         groupCallId = null;
         setCallStatus("No active group call.");
     }
+
+    updateCallButtons();
 }
 
 // WATCH CALL SESSION STATUS
@@ -1290,6 +1329,7 @@ function watchGroupCallStatus() {
         }
     }, error => {
         setCallStatus("Call status error: " + error.message);
+        console.error(error);
     });
 }
 
