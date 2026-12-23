@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -217,6 +216,51 @@ header h2 {
     border-radius: 8px;
 }
 
+#emojiButton {
+    width: 48px;
+    flex: 0 0 48px;
+    background: #20203b;
+    color: white;
+    border: 1px solid #763cff;
+    border-radius: 8px;
+    font-size: 22px;
+}
+
+#emojiButton:hover {
+    background: #38245c;
+}
+
+#emojiPicker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 10px;
+    margin-top: 8px;
+    background: #111126;
+    border: 1px solid #6434a8;
+    border-radius: 10px;
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+#emojiPicker.hidden {
+    display: none !important;
+}
+
+.emojiChoice {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    background: #20203b;
+    border: 0;
+    border-radius: 7px;
+    font-size: 22px;
+}
+
+.emojiChoice:hover {
+    background: #49306e;
+}
+
 #status {
     text-align: center;
     color: #aaa;
@@ -308,7 +352,54 @@ header h2 {
         <div id="sendArea">
             <input id="messageInput" type="text"
                    placeholder="Write a message..." maxlength="1000">
+
+            <button type="button" id="emojiButton"
+                    aria-label="Open emoji picker" title="Choose an emoji">☺</button>
+
             <button id="sendButton">Send</button>
+        </div>
+
+        <div id="emojiPicker" class="hidden" aria-label="Emoji picker">
+            <button type="button" class="emojiChoice">😀</button>
+            <button type="button" class="emojiChoice">😃</button>
+            <button type="button" class="emojiChoice">😄</button>
+            <button type="button" class="emojiChoice">😁</button>
+            <button type="button" class="emojiChoice">😆</button>
+            <button type="button" class="emojiChoice">😅</button>
+            <button type="button" class="emojiChoice">😂</button>
+            <button type="button" class="emojiChoice">🤣</button>
+            <button type="button" class="emojiChoice">🙂</button>
+            <button type="button" class="emojiChoice">😉</button>
+            <button type="button" class="emojiChoice">😊</button>
+            <button type="button" class="emojiChoice">😍</button>
+            <button type="button" class="emojiChoice">🥰</button>
+            <button type="button" class="emojiChoice">😘</button>
+            <button type="button" class="emojiChoice">😎</button>
+            <button type="button" class="emojiChoice">🤔</button>
+            <button type="button" class="emojiChoice">😴</button>
+            <button type="button" class="emojiChoice">😭</button>
+            <button type="button" class="emojiChoice">😢</button>
+            <button type="button" class="emojiChoice">😡</button>
+            <button type="button" class="emojiChoice">👍</button>
+            <button type="button" class="emojiChoice">👎</button>
+            <button type="button" class="emojiChoice">👏</button>
+            <button type="button" class="emojiChoice">🙌</button>
+            <button type="button" class="emojiChoice">🙏</button>
+            <button type="button" class="emojiChoice">❤️</button>
+            <button type="button" class="emojiChoice">💜</button>
+            <button type="button" class="emojiChoice">💙</button>
+            <button type="button" class="emojiChoice">💚</button>
+            <button type="button" class="emojiChoice">💛</button>
+            <button type="button" class="emojiChoice">🔥</button>
+            <button type="button" class="emojiChoice">⭐</button>
+            <button type="button" class="emojiChoice">✨</button>
+            <button type="button" class="emojiChoice">🎉</button>
+            <button type="button" class="emojiChoice">🎮</button>
+            <button type="button" class="emojiChoice">⚽</button>
+            <button type="button" class="emojiChoice">🏎️</button>
+            <button type="button" class="emojiChoice">💯</button>
+            <button type="button" class="emojiChoice">✅</button>
+            <button type="button" class="emojiChoice">❌</button>
         </div>
     </main>
 </div>
@@ -356,6 +447,8 @@ const authError = $("authError");
 const messagesBox = $("messages");
 const messageInput = $("messageInput");
 const sendButton = $("sendButton");
+const emojiButton = $("emojiButton");
+const emojiPicker = $("emojiPicker");
 
 const statusText = $("status");
 
@@ -667,6 +760,36 @@ async function sendMessage() {
 }
 
 sendButton.addEventListener("click", sendMessage);
+
+// EMOJI PICKER
+
+emojiButton.addEventListener("click", () => {
+    emojiPicker.classList.toggle("hidden");
+});
+
+emojiPicker.addEventListener("click", event => {
+    const button = event.target.closest(".emojiChoice");
+    if (!button) return;
+
+    const emoji = button.textContent;
+    const start = messageInput.selectionStart;
+    const end = messageInput.selectionEnd;
+    const currentText = messageInput.value;
+
+    messageInput.value =
+        currentText.slice(0, start) + emoji + currentText.slice(end);
+
+    const newCursorPosition = start + emoji.length;
+    messageInput.focus();
+    messageInput.setSelectionRange(newCursorPosition, newCursorPosition);
+});
+
+document.addEventListener("click", event => {
+    if (!emojiPicker.contains(event.target) &&
+        event.target !== emojiButton) {
+        emojiPicker.classList.add("hidden");
+    }
+});
 
 messageInput.addEventListener("keydown", event => {
     if (event.key === "Enter") {
