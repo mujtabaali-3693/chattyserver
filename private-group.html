@@ -359,16 +359,13 @@ auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
         if (!user) {
             cleanup();
 
-            // REMEMBER THAT THE USER WANTED PRIVATE GROUPS
-            sessionStorage.setItem(
-                "chattyAfterLogin",
-                "private-group.html"
-            );
-
             $("loading").textContent =
                 "You are not logged in. Returning to login...";
 
-            location.replace("./index.html");
+            location.replace(
+                "./index.html?next=private-group.html"
+            );
+
             return;
         }
 
