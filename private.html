@@ -534,8 +534,6 @@ async function startVoiceCall(){
 
   const offer=await peerConnection.createOffer();
 
-  // Create the call document BEFORE setting local description.
-  // This ensures the parent document exists before ICE candidates are saved.
   await callRef.set({
    roomId:currentRoomId,
    callerId:currentUser.uid,
@@ -592,28 +590,60 @@ function watchCallDocument(callId,role){
  });
 }
 
-/* INCOMING CALLS */
+/* INCOMING CALLS - UPDATED DEBUG VERSION */
 
 function startIncomingCallListener(){
- if(unsubscribeCalls)unsubscribeCalls();
+ if(unsubscribeCalls){
+  unsubscribeCalls();
+  unsubscribeCalls=null;
+ }
+
+ console.log("Starting incoming call listener for:",currentUser.uid);
+
  unsubscribeCalls=db.collection("privateCalls")
  .where("calleeId","==",currentUser.uid)
  .onSnapshot(snapshot=>{
-  let found=null;
+  console.log("Incoming call snapshot received.");
+  console.log("Documents found:",snapshot.size);
+
+  let ringingCall=null;
+
   snapshot.forEach(doc=>{
-   if(doc.data().status==="ringing")found={id:doc.id,data:doc.data()};
+   const data=doc.data();
+
+   console.log("Call:",doc.id,"Status:",data.status);
+
+   if(data.status==="ringing"){
+    ringingCall={id:doc.id,data:data};
+   }
   });
-  if(!found){
+
+  if(ringingCall){
+   console.log("RINGING CALL FOUND:",ringingCall.id);
+
+   if(activeCallId){
+    console.log("Already in an active call. Ignoring incoming call display.");
+    return;
+   }
+
+   incomingCallId=ringingCall.id;
+   $("incomingCallText").textContent="Incoming voice call from another user!";
+   $("incomingCallPanel").style.display="block";
+
+   $("incomingCallPanel").scrollIntoView({
+    behavior:"smooth",
+    block:"center"
+   });
+
+  }else{
+   console.log("No ringing calls found.");
+
    incomingCallId=null;
    $("incomingCallPanel").style.display="none";
-   return;
   }
-  if(activeCallId)return;
-  incomingCallId=found.id;
-  $("incomingCallText").textContent="Incoming call from a private chat member.";
-  $("incomingCallPanel").style.display="block";
+
  },error=>{
-  console.error("Incoming call listener:",error);
+  console.error("INCOMING CALL LISTENER ERROR:",error);
   showError("Incoming calls: "+error.message);
  });
 }
