@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,9 +7,7 @@
 <link rel="icon" type="image/png" href="./logo.png">
 
 <style>
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
     margin: 0;
@@ -35,9 +32,7 @@ header h2 {
     font-size: 20px;
 }
 
-button, input {
-    font: inherit;
-}
+button, input { font: inherit; }
 
 button {
     cursor: pointer;
@@ -48,9 +43,7 @@ button {
     background: #8c3cff;
 }
 
-button:hover {
-    box-shadow: 0 0 12px #a13cff;
-}
+button:hover { box-shadow: 0 0 12px #a13cff; }
 
 button:disabled {
     opacity: 0.5;
@@ -73,9 +66,7 @@ input {
     outline: none;
 }
 
-input:focus {
-    border-color: #d16bff;
-}
+input:focus { border-color: #d16bff; }
 
 .container {
     max-width: 950px;
@@ -83,9 +74,7 @@ input:focus {
     padding: 18px;
 }
 
-h3 {
-    color: #d16bff;
-}
+h3 { color: #d16bff; }
 
 .panel {
     background: #111126;
@@ -106,9 +95,7 @@ h3 {
     gap: 10px;
 }
 
-.userCard span {
-    overflow-wrap: anywhere;
-}
+.userCard span { overflow-wrap: anywhere; }
 
 .actions {
     display: flex;
@@ -116,9 +103,7 @@ h3 {
     flex-wrap: wrap;
 }
 
-#chatPanel {
-    display: none;
-}
+#chatPanel { display: none; }
 
 #chatMessages {
     height: 350px;
@@ -138,9 +123,7 @@ h3 {
     overflow-wrap: anywhere;
 }
 
-.message.mine {
-    border-left-color: #25d9ff;
-}
+.message.mine { border-left-color: #25d9ff; }
 
 .messageName {
     color: #d16bff;
@@ -183,28 +166,64 @@ h3 {
     font-size: 12px;
 }
 
+/* EMOJI PICKER */
+
+#emojiButton {
+    width: 48px;
+    flex: 0 0 48px;
+    padding: 8px;
+    background: #20203b;
+    color: white;
+    border: 1px solid #763cff;
+    border-radius: 8px;
+    font-size: 22px;
+}
+
+#emojiButton:hover { background: #38245c; }
+
+#emojiPicker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 10px;
+    margin-top: 8px;
+    background: #111126;
+    border: 1px solid #6434a8;
+    border-radius: 10px;
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+#emojiPicker.hidden { display: none !important; }
+
+.emojiChoice {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    background: #20203b;
+    border: 0;
+    border-radius: 7px;
+    font-size: 22px;
+}
+
+.emojiChoice:hover { background: #49306e; }
+
 @media(max-width: 550px) {
-    header h2 {
-        font-size: 16px;
-    }
+    header h2 { font-size: 16px; }
 
     header button {
         padding: 8px;
         font-size: 12px;
     }
 
-    .container {
-        padding: 10px;
-    }
+    .container { padding: 10px; }
 
     .userCard {
         align-items: flex-start;
         flex-direction: column;
     }
 
-    #chatMessages {
-        height: 300px;
-    }
+    #chatMessages { height: 300px; }
 }
 </style>
 </head>
@@ -248,13 +267,10 @@ h3 {
                 maxlength="20"
             >
 
-            <button id="searchButton">
-                Search
-            </button>
+            <button id="searchButton">Search</button>
 
             <div id="searchResults"></div>
         </div>
-
 
         <div class="panel">
             <h3>Incoming Requests</h3>
@@ -263,7 +279,6 @@ h3 {
             </div>
         </div>
 
-
         <div class="panel">
             <h3>Sent Requests</h3>
             <div id="outgoingRequests">
@@ -271,14 +286,12 @@ h3 {
             </div>
         </div>
 
-
         <div class="panel">
             <h3>Your Private Chats</h3>
             <div id="roomList">
                 <p class="empty">Loading chats...</p>
             </div>
         </div>
-
 
         <div class="panel" id="chatPanel">
 
@@ -304,9 +317,54 @@ h3 {
                     maxlength="1000"
                 >
 
-                <button id="sendButton">
-                    Send
-                </button>
+                <button type="button" id="emojiButton"
+                    aria-label="Open emoji picker"
+                    title="Choose an emoji">☺</button>
+
+                <button id="sendButton">Send</button>
+            </div>
+
+            <div id="emojiPicker" class="hidden" aria-label="Emoji picker">
+                <button type="button" class="emojiChoice">😀</button>
+                <button type="button" class="emojiChoice">😃</button>
+                <button type="button" class="emojiChoice">😄</button>
+                <button type="button" class="emojiChoice">😁</button>
+                <button type="button" class="emojiChoice">😆</button>
+                <button type="button" class="emojiChoice">😅</button>
+                <button type="button" class="emojiChoice">😂</button>
+                <button type="button" class="emojiChoice">🤣</button>
+                <button type="button" class="emojiChoice">😊</button>
+                <button type="button" class="emojiChoice">🙂</button>
+                <button type="button" class="emojiChoice">😉</button>
+                <button type="button" class="emojiChoice">😍</button>
+                <button type="button" class="emojiChoice">🥰</button>
+                <button type="button" class="emojiChoice">😘</button>
+                <button type="button" class="emojiChoice">😎</button>
+                <button type="button" class="emojiChoice">🤔</button>
+                <button type="button" class="emojiChoice">😴</button>
+                <button type="button" class="emojiChoice">😭</button>
+                <button type="button" class="emojiChoice">😡</button>
+                <button type="button" class="emojiChoice">👍</button>
+                <button type="button" class="emojiChoice">👎</button>
+                <button type="button" class="emojiChoice">👏</button>
+                <button type="button" class="emojiChoice">🙌</button>
+                <button type="button" class="emojiChoice">🙏</button>
+                <button type="button" class="emojiChoice">❤️</button>
+                <button type="button" class="emojiChoice">💙</button>
+                <button type="button" class="emojiChoice">💜</button>
+                <button type="button" class="emojiChoice">🔥</button>
+                <button type="button" class="emojiChoice">⭐</button>
+                <button type="button" class="emojiChoice">🎉</button>
+                <button type="button" class="emojiChoice">💯</button>
+                <button type="button" class="emojiChoice">✨</button>
+                <button type="button" class="emojiChoice">😇</button>
+                <button type="button" class="emojiChoice">🤗</button>
+                <button type="button" class="emojiChoice">🤩</button>
+                <button type="button" class="emojiChoice">😋</button>
+                <button type="button" class="emojiChoice">🥳</button>
+                <button type="button" class="emojiChoice">🤝</button>
+                <button type="button" class="emojiChoice">💀</button>
+                <button type="button" class="emojiChoice">🚀</button>
             </div>
 
         </div>
@@ -318,7 +376,6 @@ h3 {
     </p>
 
 </div>
-
 
 <!-- FIREBASE -->
 
@@ -396,49 +453,36 @@ function makeText(tag, className, value) {
 auth.onAuthStateChanged(async user => {
 
     if (!user) {
-
         cleanupListeners();
-
         window.location.href = "./index.html";
-
         return;
     }
 
     currentUser = user;
 
     try {
-
         const profile = await db.collection("users")
             .doc(user.uid)
             .get();
 
         if (!profile.exists) {
-
             throw new Error(
                 "Your user profile was not found. Log in through the main page first."
             );
-
         }
 
         currentUsername = profile.data().username;
 
         $("loading").style.display = "none";
-
         $("mainContent").style.display = "block";
 
         startRequestListeners();
-
         startRoomListener();
 
     } catch (error) {
-
         showError(error.message);
-
-        $("loading").textContent =
-            "Could not load your profile.";
-
+        $("loading").textContent = "Could not load your profile.";
         console.error(error);
-
     }
 
 });
@@ -475,9 +519,7 @@ async function searchUsers() {
 
     clearError();
 
-    const username = $("searchInput")
-        .value.trim();
-
+    const username = $("searchInput").value.trim();
     const results = $("searchResults");
 
     results.innerHTML = "";
@@ -488,7 +530,6 @@ async function searchUsers() {
     }
 
     $("searchButton").disabled = true;
-
     $("searchButton").textContent = "Searching...";
 
     try {
@@ -502,9 +543,7 @@ async function searchUsers() {
 
         snapshot.forEach(doc => {
 
-            if (doc.id === currentUser.uid) {
-                return;
-            }
+            if (doc.id === currentUser.uid) return;
 
             found = true;
 
@@ -515,9 +554,7 @@ async function searchUsers() {
                 makeText("span", "", doc.data().username)
             );
 
-            const requestButton =
-                document.createElement("button");
-
+            const requestButton = document.createElement("button");
             requestButton.textContent = "Send Request";
 
             requestButton.addEventListener("click", () => {
@@ -525,7 +562,6 @@ async function searchUsers() {
             });
 
             card.appendChild(requestButton);
-
             results.appendChild(card);
 
         });
@@ -535,17 +571,12 @@ async function searchUsers() {
         }
 
     } catch (error) {
-
         showError("Search failed: " + error.message);
-
         console.error(error);
 
     } finally {
-
         $("searchButton").disabled = false;
-
         $("searchButton").textContent = "Search";
-
     }
 
 }
@@ -597,13 +628,9 @@ async function sendRequest(receiverId, receiverUsername) {
         await db.collection("chatRequests").add({
 
             senderId: currentUser.uid,
-
             senderUsername: currentUsername,
-
             receiverId: receiverId,
-
             receiverUsername: receiverUsername,
-
             status: "pending",
 
             createdAt:
@@ -614,15 +641,11 @@ async function sendRequest(receiverId, receiverUsername) {
         alert("Private chat request sent!");
 
     } catch (error) {
-
         showError("Could not send request: " + error.message);
-
         console.error(error);
 
     } finally {
-
         requestBusy = false;
-
     }
 
 }
@@ -635,7 +658,6 @@ function startRequestListeners() {
     if (unsubscribeIncoming) unsubscribeIncoming();
     if (unsubscribeOutgoing) unsubscribeOutgoing();
 
-
     // INCOMING REQUESTS
 
     unsubscribeIncoming = db.collection("chatRequests")
@@ -644,7 +666,6 @@ function startRequestListeners() {
         .onSnapshot(snapshot => {
 
             const container = $("incomingRequests");
-
             container.innerHTML = "";
 
             if (snapshot.empty) {
@@ -686,9 +707,7 @@ function startRequestListeners() {
                 });
 
                 actions.append(accept, ignore);
-
                 card.appendChild(actions);
-
                 container.appendChild(card);
 
             });
@@ -706,7 +725,6 @@ function startRequestListeners() {
         .onSnapshot(snapshot => {
 
             const container = $("outgoingRequests");
-
             container.innerHTML = "";
 
             if (snapshot.empty) {
@@ -758,17 +776,11 @@ async function acceptRequest(requestId, data) {
             latest.data().receiverId !== currentUser.uid) {
 
             throw new Error("This request is no longer available.");
-
         }
-
-        // ACCEPT REQUEST
 
         await requestRef.update({
             status: "accepted"
         });
-
-
-        // CREATE PRIVATE ROOM
 
         await db.collection("privateRooms")
             .doc(requestId)
@@ -786,15 +798,11 @@ async function acceptRequest(requestId, data) {
 
             });
 
-
         alert("Request accepted! Your private chat is ready.");
 
     } catch (error) {
-
         showError("Could not accept request: " + error.message);
-
         console.error(error);
-
     }
 
 }
@@ -815,9 +823,7 @@ async function ignoreRequest(requestId) {
             });
 
     } catch (error) {
-
         showError("Could not ignore request: " + error.message);
-
     }
 
 }
@@ -834,7 +840,6 @@ function startRoomListener() {
         .onSnapshot(async snapshot => {
 
             const container = $("roomList");
-
             container.innerHTML = "";
 
             if (snapshot.empty) {
@@ -859,8 +864,7 @@ function startRoomListener() {
                         .get();
 
                     if (otherProfile.exists) {
-                        otherUsername =
-                            otherProfile.data().username;
+                        otherUsername = otherProfile.data().username;
                     }
 
                 } catch (error) {
@@ -875,7 +879,6 @@ function startRoomListener() {
                 );
 
                 const openButton = document.createElement("button");
-
                 openButton.textContent = "Open Chat";
 
                 openButton.addEventListener("click", () => {
@@ -883,7 +886,6 @@ function startRoomListener() {
                 });
 
                 card.appendChild(openButton);
-
                 container.appendChild(card);
 
             }
@@ -902,9 +904,7 @@ function openRoom(roomId, otherUsername) {
     currentRoomId = roomId;
 
     $("chatPanel").style.display = "block";
-
-    $("chatTitle").textContent =
-        "Chat with " + otherUsername;
+    $("chatTitle").textContent = "Chat with " + otherUsername;
 
     $("chatPanel").scrollIntoView({
         behavior: "smooth",
@@ -923,7 +923,6 @@ function startPrivateMessages() {
     if (unsubscribeMessages) unsubscribeMessages();
 
     $("chatStatus").textContent = "Connecting...";
-
     showEmpty($("chatMessages"), "Loading messages...");
 
     unsubscribeMessages = db.collection("privateRooms")
@@ -933,7 +932,6 @@ function startPrivateMessages() {
         .onSnapshot(snapshot => {
 
             const container = $("chatMessages");
-
             container.innerHTML = "";
 
             if (snapshot.empty) {
@@ -975,7 +973,6 @@ function startPrivateMessages() {
             });
 
             container.scrollTop = container.scrollHeight;
-
             $("chatStatus").textContent = "Connected";
 
         }, error => {
@@ -1008,9 +1005,7 @@ async function sendPrivateMessage() {
             .add({
 
                 uid: currentUser.uid,
-
                 username: currentUsername,
-
                 text: text,
 
                 createdAt:
@@ -1030,7 +1025,6 @@ async function sendPrivateMessage() {
     } finally {
 
         $("sendButton").disabled = false;
-
         $("chatMessage").focus();
 
     }
@@ -1052,6 +1046,51 @@ $("chatMessage").addEventListener("keydown", event => {
 });
 
 
+// EMOJI PICKER
+
+const emojiButton = $("emojiButton");
+const emojiPicker = $("emojiPicker");
+const chatMessageInput = $("chatMessage");
+
+emojiButton.addEventListener("click", () => {
+    emojiPicker.classList.toggle("hidden");
+});
+
+emojiPicker.addEventListener("click", event => {
+
+    const button = event.target.closest(".emojiChoice");
+    if (!button) return;
+
+    const emoji = button.textContent;
+    const start = chatMessageInput.selectionStart;
+    const end = chatMessageInput.selectionEnd;
+    const currentText = chatMessageInput.value;
+
+    chatMessageInput.value =
+        currentText.slice(0, start) + emoji + currentText.slice(end);
+
+    const newCursorPosition = start + emoji.length;
+
+    chatMessageInput.focus();
+
+    chatMessageInput.setSelectionRange(
+        newCursorPosition,
+        newCursorPosition
+    );
+
+});
+
+document.addEventListener("click", event => {
+
+    if (!emojiPicker.contains(event.target) &&
+        event.target !== emojiButton) {
+
+        emojiPicker.classList.add("hidden");
+    }
+
+});
+
+
 // BACK TO CHAT LIST
 
 $("backButton").addEventListener("click", () => {
@@ -1062,7 +1101,6 @@ $("backButton").addEventListener("click", () => {
     }
 
     currentRoomId = null;
-
     $("chatPanel").style.display = "none";
 
 });
@@ -1073,7 +1111,6 @@ $("backButton").addEventListener("click", () => {
 $("logoutButton").addEventListener("click", async () => {
 
     cleanupListeners();
-
     await auth.signOut();
 
 });
