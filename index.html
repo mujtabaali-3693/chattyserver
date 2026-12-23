@@ -366,6 +366,17 @@ let unsubscribeMessages = null;
 
 let profileSetupPromise = Promise.resolve();
 
+function getRequestedDestination() {
+    const destination =
+        new URLSearchParams(window.location.search).get("next");
+
+    if (destination === "private-group.html") {
+        return "./private-group.html";
+    }
+
+    return null;
+}
+
 switchMode.addEventListener("click", () => {
     isSignup = !isSignup;
 
@@ -525,13 +536,11 @@ authReady.then(() => {
                 });
             }
 
-            // RETURN TO THE PAGE REQUESTED BEFORE LOGIN
-            const destination =
-                sessionStorage.getItem("chattyAfterLogin");
+            // RETURN TO THE REQUESTED PAGE AFTER LOGIN
+            const destination = getRequestedDestination();
 
-            if (destination === "private-group.html") {
-                sessionStorage.removeItem("chattyAfterLogin");
-                location.replace("./private-group.html");
+            if (destination) {
+                location.replace(destination);
                 return;
             }
 
