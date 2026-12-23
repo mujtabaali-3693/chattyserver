@@ -55,6 +55,10 @@ button:disabled {
     border: 1px solid #bd69ff;
 }
 
+.danger { background: #c93650; }
+
+.success { background: #168c65; }
+
 input {
     width: 100%;
     padding: 12px;
@@ -208,6 +212,39 @@ h3 { color: #d16bff; }
 
 .emojiChoice:hover { background: #49306e; }
 
+/* CALLING */
+
+#incomingCallPanel {
+    display: none;
+    border: 1px solid #25d9ff;
+    background: #111b30;
+}
+
+#callPanel {
+    display: none;
+    background: #111126;
+    border: 1px solid #763cff;
+    border-radius: 12px;
+    padding: 15px;
+    margin: 12px 0;
+}
+
+#callStatus {
+    color: #25d9ff;
+    font-size: 15px;
+    margin: 10px 0;
+}
+
+.callButtons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+#callButton {
+    margin: 10px 0;
+}
+
 @media(max-width: 550px) {
     header h2 { font-size: 16px; }
 
@@ -224,6 +261,10 @@ h3 { color: #d16bff; }
     }
 
     #chatMessages { height: 300px; }
+
+    #sendArea { gap: 5px; }
+
+    #sendButton { padding: 8px; }
 }
 </style>
 </head>
@@ -252,6 +293,23 @@ h3 { color: #d16bff; }
     </div>
 
     <div id="mainContent" style="display:none">
+
+        <!-- INCOMING CALL -->
+
+        <div class="panel" id="incomingCallPanel">
+            <h3>Incoming Voice Call</h3>
+            <p id="incomingCallText">Someone is calling you.</p>
+
+            <div class="actions">
+                <button class="success" id="acceptCallButton">
+                    Accept
+                </button>
+
+                <button class="danger" id="rejectCallButton">
+                    Reject
+                </button>
+            </div>
+        </div>
 
         <div class="panel">
             <h3>Find Someone</h3>
@@ -300,6 +358,28 @@ h3 { color: #d16bff; }
             <button class="secondary" id="backButton">
                 Back to chats
             </button>
+
+            <button id="callButton">
+                Start Voice Call
+            </button>
+
+            <!-- ACTIVE CALL CONTROLS -->
+
+            <div id="callPanel">
+                <h3>Voice Call</h3>
+
+                <p id="callStatus">Preparing call...</p>
+
+                <div class="callButtons">
+                    <button id="muteButton" class="secondary">
+                        Mute
+                    </button>
+
+                    <button id="endCallButton" class="danger">
+                        End Call
+                    </button>
+                </div>
+            </div>
 
             <div id="chatStatus" class="status">
                 Connecting...
@@ -377,6 +457,10 @@ h3 { color: #d16bff; }
 
 </div>
 
+<!-- REMOTE AUDIO -->
+
+<audio id="remoteAudio" autoplay playsinline></audio>
+
 <!-- FIREBASE -->
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -406,16 +490,38 @@ const $ = id => document.getElementById(id);
 let currentUser = null;
 let currentUsername = "";
 let currentRoomId = null;
+let currentOtherUserId = null;
 
 let unsubscribeIncoming = null;
 let unsubscribeOutgoing = null;
 let unsubscribeRooms = null;
 let unsubscribeMessages = null;
+let unsubscribeCalls = null;
+
+// CALL VARIABLES
+
+let peerConnection = null;
+let localStream = null;
+let activeCallId = null;
+let activeCallRole = null;
+let unsubscribeCallDocument = null;
+let unsubscribeRemoteCandidates = null;
+let incomingCallId = null;
+let callEnding = false;
+let isMuted = false;
+let pendingCandidates = [];
 
 let requestBusy = false;
 
+const rtcConfiguration = {
+    iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+    ]
+};
 
-// HELPER
+
+// HELPER FUNCTIONS
 
 function showError(message) {
     $("pageError").textContent = message;
@@ -454,6 +560,7 @@ auth.onAuthStateChanged(async user => {
 
     if (!user) {
         cleanupListeners();
+        await cleanupCall(false);
         window.location.href = "./index.html";
         return;
     }
@@ -478,6 +585,7 @@ auth.onAuthStateChanged(async user => {
 
         startRequestListeners();
         startRoomListener();
+        startIncomingCallListener();
 
     } catch (error) {
         showError(error.message);
@@ -496,12 +604,13 @@ function cleanupListeners() {
     if (unsubscribeOutgoing) unsubscribeOutgoing();
     if (unsubscribeRooms) unsubscribeRooms();
     if (unsubscribeMessages) unsubscribeMessages();
+    if (unsubscribeCalls) unsubscribeCalls();
 
     unsubscribeIncoming = null;
     unsubscribeOutgoing = null;
     unsubscribeRooms = null;
     unsubscribeMessages = null;
-
+    unsubscribeCalls = null;
 }
 
 
@@ -658,8 +767,6 @@ function startRequestListeners() {
     if (unsubscribeIncoming) unsubscribeIncoming();
     if (unsubscribeOutgoing) unsubscribeOutgoing();
 
-    // INCOMING REQUESTS
-
     unsubscribeIncoming = db.collection("chatRequests")
         .where("receiverId", "==", currentUser.uid)
         .where("status", "==", "pending")
@@ -681,11 +788,7 @@ function startRequestListeners() {
                 card.className = "userCard";
 
                 card.appendChild(
-                    makeText(
-                        "span",
-                        "",
-                        data.senderUsername + " wants to chat."
-                    )
+                    makeText("span", "", data.senderUsername + " wants to chat.")
                 );
 
                 const actions = document.createElement("div");
@@ -717,8 +820,6 @@ function startRequestListeners() {
         });
 
 
-    // OUTGOING REQUESTS
-
     unsubscribeOutgoing = db.collection("chatRequests")
         .where("senderId", "==", currentUser.uid)
         .where("status", "==", "pending")
@@ -740,11 +841,7 @@ function startRequestListeners() {
                 card.className = "userCard";
 
                 card.appendChild(
-                    makeText(
-                        "span",
-                        "",
-                        "Waiting for " + data.receiverUsername
-                    )
+                    makeText("span", "", "Waiting for " + data.receiverUsername)
                 );
 
                 container.appendChild(card);
@@ -882,7 +979,7 @@ function startRoomListener() {
                 openButton.textContent = "Open Chat";
 
                 openButton.addEventListener("click", () => {
-                    openRoom(doc.id, otherUsername);
+                    openRoom(doc.id, otherUsername, otherId);
                 });
 
                 card.appendChild(openButton);
@@ -899,9 +996,10 @@ function startRoomListener() {
 
 // OPEN PRIVATE ROOM
 
-function openRoom(roomId, otherUsername) {
+function openRoom(roomId, otherUsername, otherId) {
 
     currentRoomId = roomId;
+    currentOtherUserId = otherId;
 
     $("chatPanel").style.display = "block";
     $("chatTitle").textContent = "Chat with " + otherUsername;
@@ -948,11 +1046,7 @@ function startPrivateMessages() {
                     (data.uid === currentUser.uid ? " mine" : "");
 
                 message.appendChild(
-                    makeText(
-                        "div",
-                        "messageName",
-                        data.username || "User"
-                    )
+                    makeText("div", "messageName", data.username || "User")
                 );
 
                 message.appendChild(
@@ -1032,10 +1126,7 @@ async function sendPrivateMessage() {
 }
 
 
-$("sendButton").addEventListener(
-    "click",
-    sendPrivateMessage
-);
+$("sendButton").addEventListener("click", sendPrivateMessage);
 
 $("chatMessage").addEventListener("keydown", event => {
 
@@ -1091,16 +1182,668 @@ document.addEventListener("click", event => {
 });
 
 
+// =====================================
+// VOICE CALLING
+// =====================================
+
+
+// GET MICROPHONE
+
+async function getMicrophone() {
+
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+
+        throw new Error(
+            "Microphone access is unavailable. Open Chatty Server using HTTPS in a supported browser."
+        );
+    }
+
+    return await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: false
+    });
+
+}
+
+
+// CREATE PEER CONNECTION
+
+function createPeerConnection(callId, role) {
+
+    peerConnection = new RTCPeerConnection(rtcConfiguration);
+
+    peerConnection.ontrack = event => {
+
+        if (event.streams && event.streams[0]) {
+            $("remoteAudio").srcObject = event.streams[0];
+
+            $("remoteAudio").play().catch(error => {
+                console.log("Audio playback needs user interaction:", error);
+            });
+        }
+
+    };
+
+    peerConnection.onconnectionstatechange = () => {
+
+        if (!peerConnection) return;
+
+        const state = peerConnection.connectionState;
+
+        if (state === "connected") {
+            $("callStatus").textContent = "Call connected.";
+        }
+
+        if (state === "connecting") {
+            $("callStatus").textContent = "Connecting audio...";
+        }
+
+        if (state === "disconnected") {
+            $("callStatus").textContent = "Connection interrupted.";
+        }
+
+        if (state === "failed") {
+            $("callStatus").textContent =
+                "Connection failed. Your network may need a TURN server.";
+        }
+
+    };
+
+    peerConnection.onicecandidate = async event => {
+
+        if (!event.candidate || !activeCallId) return;
+
+        try {
+
+            const collectionName = role === "caller"
+                ? "callerCandidates"
+                : "calleeCandidates";
+
+            await db.collection("privateCalls")
+                .doc(activeCallId)
+                .collection(collectionName)
+                .add(event.candidate.toJSON());
+
+        } catch (error) {
+            console.error("Could not send connection candidate:", error);
+            $("callStatus").textContent =
+                "Call connection error: " + error.message;
+        }
+
+    };
+
+    if (localStream) {
+        localStream.getTracks().forEach(track => {
+            peerConnection.addTrack(track, localStream);
+        });
+    }
+
+}
+
+
+// LISTEN FOR REMOTE CANDIDATES
+
+function listenForRemoteCandidates(callId, remoteRole) {
+
+    if (unsubscribeRemoteCandidates) {
+        unsubscribeRemoteCandidates();
+        unsubscribeRemoteCandidates = null;
+    }
+
+    const collectionName = remoteRole === "caller"
+        ? "callerCandidates"
+        : "calleeCandidates";
+
+    unsubscribeRemoteCandidates = db.collection("privateCalls")
+        .doc(callId)
+        .collection(collectionName)
+        .onSnapshot(snapshot => {
+
+            snapshot.docChanges().forEach(async change => {
+
+                if (change.type !== "added") return;
+
+                const data = change.doc.data();
+
+                if (!peerConnection) return;
+
+                try {
+
+                    const candidate = new RTCIceCandidate(data);
+
+                    if (peerConnection.remoteDescription) {
+                        await peerConnection.addIceCandidate(candidate);
+                    } else {
+                        pendingCandidates.push(candidate);
+                    }
+
+                } catch (error) {
+                    console.error("Could not add ICE candidate:", error);
+                }
+
+            });
+
+        }, error => {
+            console.error("Candidate listener error:", error);
+        });
+
+}
+
+
+// ADD QUEUED CANDIDATES
+
+async function addPendingCandidates() {
+
+    if (!peerConnection || !peerConnection.remoteDescription) return;
+
+    const candidates = [...pendingCandidates];
+    pendingCandidates = [];
+
+    for (const candidate of candidates) {
+
+        try {
+            await peerConnection.addIceCandidate(candidate);
+        } catch (error) {
+            console.error("Could not add queued candidate:", error);
+        }
+
+    }
+
+}
+
+
+// START CALL
+
+async function startVoiceCall() {
+
+    clearError();
+
+    if (!currentRoomId || !currentOtherUserId) {
+        showError("Open a private chat first.");
+        return;
+    }
+
+    if (activeCallId || peerConnection) {
+        showError("You already have an active call.");
+        return;
+    }
+
+    $("callButton").disabled = true;
+    $("callStatus").textContent = "Requesting microphone access...";
+    $("callPanel").style.display = "block";
+
+    try {
+
+        localStream = await getMicrophone();
+
+        createPeerConnection(null, "caller");
+
+        const offer = await peerConnection.createOffer();
+
+        await peerConnection.setLocalDescription(offer);
+
+        // CREATE CALL DOCUMENT
+
+        const callRef = db.collection("privateCalls").doc();
+
+        activeCallId = callRef.id;
+        activeCallRole = "caller";
+
+        await callRef.set({
+
+            roomId: currentRoomId,
+            callerId: currentUser.uid,
+            calleeId: currentOtherUserId,
+            status: "ringing",
+
+            offer: {
+                type: offer.type,
+                sdp: offer.sdp
+            },
+
+            createdAt:
+                firebase.firestore.FieldValue.serverTimestamp()
+
+        });
+
+        listenForRemoteCandidates(activeCallId, "callee");
+
+        watchCallDocument(activeCallId, "caller");
+
+        $("callStatus").textContent = "Calling...";
+
+    } catch (error) {
+
+        console.error(error);
+
+        showError("Could not start call: " + error.message);
+
+        await cleanupCall(false);
+
+    } finally {
+
+        $("callButton").disabled = false;
+
+    }
+
+}
+
+
+// WATCH CALL DOCUMENT
+
+function watchCallDocument(callId, role) {
+
+    if (unsubscribeCallDocument) {
+        unsubscribeCallDocument();
+        unsubscribeCallDocument = null;
+    }
+
+    unsubscribeCallDocument = db.collection("privateCalls")
+        .doc(callId)
+        .onSnapshot(async snapshot => {
+
+            if (!snapshot.exists) {
+                await cleanupCall(false);
+                return;
+            }
+
+            const data = snapshot.data();
+
+            if (role === "caller" &&
+                data.answer &&
+                peerConnection &&
+                !peerConnection.remoteDescription) {
+
+                try {
+
+                    await peerConnection.setRemoteDescription(
+                        new RTCSessionDescription(data.answer)
+                    );
+
+                    await addPendingCandidates();
+
+                    $("callStatus").textContent = "Connecting audio...";
+
+                } catch (error) {
+                    console.error(error);
+                    $("callStatus").textContent =
+                        "Could not connect the call.";
+                }
+
+            }
+
+            if (data.status === "rejected") {
+                $("callStatus").textContent = "Call was rejected.";
+                await cleanupCall(false);
+                return;
+            }
+
+            if (data.status === "ended") {
+                $("callStatus").textContent = "Call ended.";
+                await cleanupCall(false);
+                return;
+            }
+
+        }, error => {
+
+            console.error("Call listener error:", error);
+
+            $("callStatus").textContent =
+                "Call error: " + error.message;
+
+        });
+
+}
+
+
+// LISTEN FOR INCOMING CALLS
+
+function startIncomingCallListener() {
+
+    if (unsubscribeCalls) unsubscribeCalls();
+
+    unsubscribeCalls = db.collection("privateCalls")
+        .where("calleeId", "==", currentUser.uid)
+        .onSnapshot(snapshot => {
+
+            let foundCall = null;
+
+            snapshot.forEach(doc => {
+
+                const data = doc.data();
+
+                if (data.status === "ringing") {
+                    foundCall = {
+                        id: doc.id,
+                        data: data
+                    };
+                }
+
+            });
+
+            if (!foundCall) {
+
+                incomingCallId = null;
+                $("incomingCallPanel").style.display = "none";
+
+                return;
+            }
+
+            if (activeCallId) return;
+
+            incomingCallId = foundCall.id;
+
+            $("incomingCallText").textContent =
+                "Incoming call from a private chat member.";
+
+            $("incomingCallPanel").style.display = "block";
+
+        }, error => {
+
+            console.error("Incoming call listener error:", error);
+            showError("Incoming calls: " + error.message);
+
+        });
+
+}
+
+
+// ACCEPT CALL
+
+async function acceptVoiceCall() {
+
+    if (!incomingCallId || activeCallId) return;
+
+    const callId = incomingCallId;
+
+    $("acceptCallButton").disabled = true;
+    $("rejectCallButton").disabled = true;
+
+    try {
+
+        const callRef = db.collection("privateCalls").doc(callId);
+        const callSnapshot = await callRef.get();
+
+        if (!callSnapshot.exists) {
+            throw new Error("This call is no longer available.");
+        }
+
+        const data = callSnapshot.data();
+
+        if (data.status !== "ringing" ||
+            data.calleeId !== currentUser.uid) {
+
+            throw new Error("This call is no longer available.");
+        }
+
+        // CHECK ROOM MEMBERSHIP
+
+        const roomSnapshot = await db.collection("privateRooms")
+            .doc(data.roomId)
+            .get();
+
+        if (!roomSnapshot.exists ||
+            !roomSnapshot.data().members.includes(currentUser.uid)) {
+
+            throw new Error("You are not a member of this private chat.");
+        }
+
+        localStream = await getMicrophone();
+
+        activeCallId = callId;
+        activeCallRole = "callee";
+        currentRoomId = data.roomId;
+
+        createPeerConnection(callId, "callee");
+
+        await peerConnection.setRemoteDescription(
+            new RTCSessionDescription(data.offer)
+        );
+
+        listenForRemoteCandidates(callId, "caller");
+
+        const answer = await peerConnection.createAnswer();
+
+        await peerConnection.setLocalDescription(answer);
+
+        await callRef.update({
+
+            status: "accepted",
+
+            answer: {
+                type: answer.type,
+                sdp: answer.sdp
+            },
+
+            answeredAt:
+                firebase.firestore.FieldValue.serverTimestamp()
+
+        });
+
+        watchCallDocument(callId, "callee");
+
+        $("incomingCallPanel").style.display = "none";
+        $("callPanel").style.display = "block";
+        $("callStatus").textContent = "Connecting audio...";
+
+        // APPLY ANY CANDIDATES THAT ARRIVED EARLY
+
+        await addPendingCandidates();
+
+    } catch (error) {
+
+        console.error(error);
+        showError("Could not accept call: " + error.message);
+
+        await cleanupCall(false);
+
+    } finally {
+
+        $("acceptCallButton").disabled = false;
+        $("rejectCallButton").disabled = false;
+
+    }
+
+}
+
+
+// REJECT CALL
+
+async function rejectVoiceCall() {
+
+    if (!incomingCallId) return;
+
+    const callId = incomingCallId;
+
+    $("rejectCallButton").disabled = true;
+
+    try {
+
+        await db.collection("privateCalls")
+            .doc(callId)
+            .update({
+
+                status: "rejected",
+
+                endedAt:
+                    firebase.firestore.FieldValue.serverTimestamp()
+
+            });
+
+    } catch (error) {
+
+        showError("Could not reject call: " + error.message);
+        console.error(error);
+
+    } finally {
+
+        incomingCallId = null;
+        $("incomingCallPanel").style.display = "none";
+        $("rejectCallButton").disabled = false;
+
+    }
+
+}
+
+
+// MUTE / UNMUTE
+
+$("muteButton").addEventListener("click", () => {
+
+    if (!localStream) return;
+
+    isMuted = !isMuted;
+
+    localStream.getAudioTracks().forEach(track => {
+        track.enabled = !isMuted;
+    });
+
+    $("muteButton").textContent = isMuted ? "Unmute" : "Mute";
+
+});
+
+
+// END CALL
+
+async function endVoiceCall() {
+
+    if (!activeCallId) return;
+
+    const callId = activeCallId;
+
+    $("endCallButton").disabled = true;
+
+    try {
+
+        await db.collection("privateCalls")
+            .doc(callId)
+            .update({
+
+                status: "ended",
+
+                endedAt:
+                    firebase.firestore.FieldValue.serverTimestamp()
+
+            });
+
+    } catch (error) {
+
+        console.error(error);
+        showError("Could not end call: " + error.message);
+
+    } finally {
+
+        await cleanupCall(false);
+        $("endCallButton").disabled = false;
+
+    }
+
+}
+
+
+// CLEAN UP CALL
+
+async function cleanupCall(updateDatabase) {
+
+    if (callEnding) return;
+
+    callEnding = true;
+
+    const callId = activeCallId;
+
+    if (updateDatabase && callId) {
+
+        try {
+
+            await db.collection("privateCalls")
+                .doc(callId)
+                .update({
+
+                    status: "ended",
+
+                    endedAt:
+                        firebase.firestore.FieldValue.serverTimestamp()
+
+                });
+
+        } catch (error) {
+            console.error("Call cleanup update error:", error);
+        }
+
+    }
+
+    if (unsubscribeCallDocument) {
+        unsubscribeCallDocument();
+        unsubscribeCallDocument = null;
+    }
+
+    if (unsubscribeRemoteCandidates) {
+        unsubscribeRemoteCandidates();
+        unsubscribeRemoteCandidates = null;
+    }
+
+    if (peerConnection) {
+        peerConnection.close();
+        peerConnection = null;
+    }
+
+    if (localStream) {
+        localStream.getTracks().forEach(track => track.stop());
+        localStream = null;
+    }
+
+    $("remoteAudio").srcObject = null;
+
+    activeCallId = null;
+    activeCallRole = null;
+    isMuted = false;
+    pendingCandidates = [];
+
+    $("muteButton").textContent = "Mute";
+    $("callPanel").style.display = "none";
+
+    callEnding = false;
+
+}
+
+
+// CALL BUTTON EVENTS
+
+$("callButton").addEventListener("click", startVoiceCall);
+
+$("acceptCallButton").addEventListener(
+    "click",
+    acceptVoiceCall
+);
+
+$("rejectCallButton").addEventListener(
+    "click",
+    rejectVoiceCall
+);
+
+$("endCallButton").addEventListener(
+    "click",
+    endVoiceCall
+);
+
+
 // BACK TO CHAT LIST
 
-$("backButton").addEventListener("click", () => {
+$("backButton").addEventListener("click", async () => {
 
     if (unsubscribeMessages) {
         unsubscribeMessages();
         unsubscribeMessages = null;
     }
 
+    if (activeCallId) {
+        await endVoiceCall();
+    }
+
     currentRoomId = null;
+    currentOtherUserId = null;
+
     $("chatPanel").style.display = "none";
 
 });
@@ -1111,7 +1854,27 @@ $("backButton").addEventListener("click", () => {
 $("logoutButton").addEventListener("click", async () => {
 
     cleanupListeners();
+
+    if (activeCallId) {
+        await endVoiceCall();
+    }
+
     await auth.signOut();
+
+});
+
+
+// CLEANUP WHEN PAGE CLOSES
+
+window.addEventListener("beforeunload", () => {
+
+    if (peerConnection) {
+        peerConnection.close();
+    }
+
+    if (localStream) {
+        localStream.getTracks().forEach(track => track.stop());
+    }
 
 });
 
