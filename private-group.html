@@ -95,7 +95,6 @@ h3{color:#d16bff}
 
             <div id="groupStatus" class="status">Connecting...</div>
 
-            <!-- GROUP VOICE CALL -->
             <div class="callPanel">
                 <h3>Group Voice Call</h3>
                 <p class="small">
@@ -213,7 +212,6 @@ let unsubscribeGroups = null;
 let unsubscribeInvites = null;
 let unsubscribeMessages = null;
 
-// GROUP CALL STATE
 let groupCallId = null;
 let groupCallActive = false;
 let groupCallJoined = false;
@@ -751,9 +749,7 @@ document.addEventListener("click", event => {
     }
 });
 
-// =======================================
 // GROUP VOICE CALL SYSTEM
-// =======================================
 
 function groupCallRef() {
     return db.collection("groupCalls").doc(currentGroupId);
@@ -772,13 +768,28 @@ function setCallStatus(message) {
     $("groupCallStatus").textContent = message;
 }
 
+// UPDATED BUTTON DISPLAY
+
 function updateCallButtons() {
-    $("groupCallButton").style.display = groupCallJoined ? "none" : "inline-block";
-    $("leaveGroupCallButton").style.display = groupCallJoined ? "inline-block" : "none";
-    $("muteGroupCallButton").style.display = groupCallJoined ? "inline-block" : "none";
+    const button = $("groupCallButton");
+
+    button.style.display = groupCallJoined ? "none" : "inline-block";
+
+    $("leaveGroupCallButton").style.display =
+        groupCallJoined ? "inline-block" : "none";
+
+    $("muteGroupCallButton").style.display =
+        groupCallJoined ? "inline-block" : "none";
+
+    button.textContent = groupCallActive
+        ? "Join Group Call"
+        : "Start Group Call";
+
     $("muteGroupCallButton").textContent =
         groupCallMuted ? "Unmute Microphone" : "Mute Microphone";
 }
+
+// UPDATED CALL CHECK
 
 async function checkGroupCall() {
     if (!currentGroupId) return;
@@ -786,15 +797,19 @@ async function checkGroupCall() {
     try {
         const callDoc = await groupCallRef().get();
 
-        if (callDoc.exists && callDoc.data().status === "active") {
-            groupCallId = currentGroupId;
-            groupCallActive = true;
-            setCallStatus("A group call is active. Press Join Group Call to participate.");
-        } else {
-            groupCallActive = false;
-            groupCallId = null;
-            setCallStatus("No active group call.");
-        }
+        groupCallActive =
+            callDoc.exists && callDoc.data().status === "active";
+
+        groupCallId = groupCallActive ? currentGroupId : null;
+
+        updateCallButtons();
+
+        setCallStatus(
+            groupCallActive
+                ? "A group call is active. Join to participate."
+                : "No active group call."
+        );
+
     } catch (error) {
         setCallStatus("Could not check group call: " + error.message);
     }
@@ -860,12 +875,14 @@ async function startOrJoinGroupCall() {
         setCallStatus("You are in the group call. Connecting to other members...");
 
         startGroupCallListeners();
+        watchGroupCallStatus();
         await connectToExistingParticipants();
 
     } catch (error) {
         console.error("Group call start error:", error);
         setCallStatus("Could not join call: " + error.message);
         cleanupGroupCall(false);
+        await checkGroupCall();
     } finally {
         $("groupCallButton").disabled = false;
     }
@@ -940,7 +957,7 @@ async function connectToExistingParticipants() {
     }
 }
 
-// CREATE AN OFFER TO AN EXISTING PARTICIPANT
+// CREATE AN OFFER
 
 async function createOutgoingConnection(remoteUid) {
     const key = currentUser.uid + "_" + remoteUid;
@@ -1204,7 +1221,7 @@ async function leaveGroupCall() {
     }
 }
 
-// CLEAN UP ALL CALL CONNECTIONS
+// CLEAN UP CALL CONNECTIONS
 
 function cleanupGroupCall(resetStatus = true) {
     if (unsubscribeGroupCall) unsubscribeGroupCall();
@@ -1252,12 +1269,27 @@ function watchGroupCallStatus() {
     if (unsubscribeGroupCall) unsubscribeGroupCall();
 
     unsubscribeGroupCall = groupCallRef().onSnapshot(snapshot => {
-        if (!snapshot.exists || snapshot.data().status !== "active") {
-            if (groupCallJoined) {
-                cleanupGroupCall(true);
-                setCallStatus("The group call has ended.");
-            }
+        groupCallActive =
+            snapshot.exists && snapshot.data().status === "active";
+
+        groupCallId = groupCallActive ? currentGroupId : null;
+
+        if (!groupCallJoined) {
+            updateCallButtons();
+
+            setCallStatus(
+                groupCallActive
+                    ? "A group call is active. Join to participate."
+                    : "No active group call."
+            );
         }
+
+        if (!groupCallActive && groupCallJoined) {
+            cleanupGroupCall(true);
+            setCallStatus("The group call has ended.");
+        }
+    }, error => {
+        setCallStatus("Call status error: " + error.message);
     });
 }
 
@@ -1309,28 +1341,17 @@ $("logoutButton").addEventListener("click", async () => {
     }
 });
 
-// REFRESH CALL STATUS WHEN OPENING A GROUP
-
-const originalCheckGroupCall = checkGroupCall;
-
-checkGroupCall = async function() {
-    await originalCheckGroupCall();
-
-    if (unsubscribeGroupCall) {
-        unsubscribeGroupCall();
-        unsubscribeGroupCall = null;
-    }
-
-    if (currentGroupId) {
-        watchGroupCallStatus();
-    }
-};
+// PAGE CLOSE
 
 window.addEventListener("beforeunload", () => {
     if (localAudioStream) {
         localAudioStream.getTracks().forEach(track => track.stop());
     }
 });
+
+// INITIAL BUTTON STATE
+
+updateCallButtons();
 
 </script>
 </body>
